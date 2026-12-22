@@ -6,7 +6,6 @@ const MEASURES = [['shoulder', '어깨'], ['chest', '가슴'], ['sleeve', '팔�
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const escLines = s => esc(s).replace(/\r?\n/g, '<br>');
 const won = n => Number(n).toLocaleString('ko-KR') + '원';
 const isInt = n => Number.isInteger(n);
 
@@ -30,6 +29,7 @@ function finalPrice(p) {
   return p.salePrice;
 }
 
+const hasMeasure = (p, size) => MEASURES.some(([k]) => p.measures[size]?.[k] != null);
 // 모든 사이즈에서 비어 있는 실측 항목은 표에서 뺀다. (예: 민소매의 팔길이)
 const usedMeasures = p => MEASURES.filter(([k]) => p.sizes.some(s => p.measures[s]?.[k] != null));
 
@@ -112,8 +112,9 @@ function validate(p) {
   });
 
   const cols = usedMeasures(p);
-  if (p.sizes.length) need(cols.length, 'measure-0-shoulder', '사이즈별 실측을 입력해 주세요.');
-  p.sizes.forEach((s, i) => cols.forEach(([k, label]) =>
+  if (p.sizes.length) need(cols.length, 'measure-0-shoulder', '사이즈별 실측을 하나 이상 입력해 주세요.');
+  // 실측을 모두 비운 사이즈는 상세설명에서 줄을 뺀다.
+  p.sizes.forEach((s, i) => hasMeasure(p, s) && cols.forEach(([k, label]) =>
     need(p.measures[s]?.[k] > 0, `measure-${i}-${k}`, `${s} 사이즈: ${label} 실측을 입력해 주세요.`)));
 
   required('material', '소재와 혼용률');
@@ -121,6 +122,7 @@ function validate(p) {
   required('deliveryNote', '배송 안내');
   required('returnNote', '교환·환불 안내');
   required('inquiryNote', '문의 안내');
+  need(!p.storeLink || /^https:\/\/smartstore\.naver\.com\/[\w-]+/.test(p.storeLink), 'storeLink', '스토어 주소는 https://smartstore.naver.com/ 으로 시작해야 합니다.');
 
   required('noticeColor', '고시 색상');
   required('noticeSize', '고시 치수');
@@ -167,39 +169,55 @@ function naverField(name) {
   return '';
 }
 
-// 순서는 PRD.md "레퍼런스 상품"의 상세설명 순서 1~7과 같다.
+// 안내 글에 쓰는 간단한 표시: **빨간 강조**, __밑줄__, 줄 맨 앞의 "~ "는 작은 글씨
+function richText(text) {
+  return esc(text).split(/\r?\n/).map(line => {
+    const html = line.replace(/^~ /, '')
+      .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#c0392b;text-decoration:underline">$1</strong>')
+      .replace(/__(.+?)__/g, '<span style="text-decoration:underline">$1</span>');
+    return line.startsWith('~ ') ? `<span style="font-size:12px">${html}</span>` : html;
+  }).join('<br>');
+}
+
+// 순서와 모양은 docs/PRD.md "상세설명의 기본 모양"과 같다.
 // urlOf: 이미지 → 주소. 미리보기는 화면용 주소, 전송 내용은 업로드 후 받은 주소를 준다.
 function buildDetail(p, urlOf) {
-  const section = (title, body) => `<p><strong>${title}</strong></p>\n${body}\n<br>\n`;
-  const cell = 'style="border:1px solid #cccccc;padding:8px 14px"';
+  const line = (size, html) => `<p style="margin:0;font-size:${size}px;line-height:1.8">${html}</p>\n`;
+  const gap = '<p style="margin:0"><br></p>\n';
+  const section = (title, html) => line(18, `<strong><em>${title}</em></strong>`) + line(14, html) + gap + gap;
   const cols = usedMeasures(p);
-  let html = `<p><strong>${esc(p.name)}</strong></p>\n${p.styleNo ? `<p>품번 ${esc(p.styleNo)}</p>\n` : ''}<br>\n`;
+  let html = line(26, `<strong>♥${esc([p.brand, p.title].filter(Boolean).join(' '))}♥</strong>`)
+    + (p.styleNo ? line(17, esc(p.styleNo)) : '') + gap + gap;
 
   if (p.sizes.length) {
-    let body = `<p>${p.sizes.map(esc).join(' / ')}</p>`;
-    if (cols.length) {
-      const head = ['사이즈', ...cols.map(c => c[1])].map(t => `<th ${cell}>${t}</th>`).join('');
-      const rows = p.sizes.map(s =>
-        `<tr><th ${cell}>${esc(s)}</th>${cols.map(([k]) => `<td ${cell}>${esc(p.measures[s]?.[k] ?? '-')}</td>`).join('')}</tr>`).join('\n');
-      body += `\n<table style="border-collapse:collapse;margin:0 auto">\n<tr>${head}</tr>\n${rows}\n</table>\n<p>단위: cm</p>`;
-    }
-    html += section('SIZE', body);
+    const rows = p.sizes.filter(s => hasMeasure(p, s)).map(s =>
+      `${esc(s)} / ${cols.map(([k, label]) => `${label}${esc(p.measures[s][k] ?? '-')}`).join(' ')}`);
+    html += section('사이즈', [p.sizes.map(esc).join(', '), ...rows].join('<br>'));
   }
-  if (p.colors.length) html += section('COLOR', `<p>${p.colors.map(esc).join(' / ')}</p>`);
-  if (p.material) html += section('FABRIC', `<p>${escLines(p.material)}</p>`);
-  if (p.sizeNote) html += `<p>${escLines(p.sizeNote)}</p>\n<br>\n`;
+  if (p.colors.length) html += section('컬러', p.colors.map(esc).join(', '));
+  if (p.material) html += section('소재', richText(p.material));
+  if (p.sizeNote) html += line(12, richText(p.sizeNote)) + gap + gap;
 
   for (const color of p.colors) {
     const photos = p.photos[color] || [];
     if (photos.length) {
       html += section(esc(color), photos.map(img =>
-        `<p><img src="${esc(urlOf(img))}" alt="${esc(color)}" style="max-width:100%"></p>`).join('\n'));
+        `<img src="${esc(urlOf(img))}" alt="${esc(color)}" style="max-width:100%">`).join('<br>'));
     }
   }
-  for (const [title, text] of [['배송 안내', p.deliveryNote], ['교환·환불 안내', p.returnNote], ['문의 안내', p.inquiryNote]]) {
-    if (text) html += section(title, `<p>${escLines(text)}</p>`);
+  html += '<div style="color:#555555">\n';
+  for (const [title, text] of [['&lt;&lt;배송&gt;&gt;', p.deliveryNote], ['《교환&amp;환불》', p.returnNote], ['《문의》', p.inquiryNote]]) {
+    if (text) html += line(18, `<em>${title}</em>`) + line(14, richText(text)) + gap + gap;
   }
-  return `<div style="text-align:center">\n${html}</div>`;
+  if (p.storeLink) {
+    html += line(22, `<strong>${esc(p.storeNote)}</strong>`) + line(22, '<span style="color:#4a6fa5">↓↓↓↓↓</span>') + gap
+      + `<div style="border:1px solid #dddddd;max-width:400px;margin:0 auto;padding:14px 22px;text-align:left">\n`
+      + line(14, `<a href="${esc(p.storeLink)}" target="_blank" style="color:#222222;text-decoration:none"><strong>${esc(p.storeName || p.storeLink)}</strong></a>`)
+      + (p.storeIntro ? line(12, esc(p.storeIntro)) : '')
+      + line(12, `<a href="${esc(p.storeLink)}" target="_blank" style="color:#3c9a3c;text-decoration:none">smartstore.naver.com</a>`)
+      + '</div>\n';
+  }
+  return `<div style="text-align:center">\n${html}</div>\n</div>`;
 }
 
 function buildPayload(p, urlOf) {

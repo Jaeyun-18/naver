@@ -14,12 +14,12 @@
   header { padding:14px 24px; background:#fff; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; }
   h1 { font-size:18px; margin:0; }
   .badge { font-size:12px; padding:2px 8px; border-radius:4px; background:#fff3d6; color:#6b4a00; }
-  .layout { display:grid; grid-template-columns:minmax(400px,520px) minmax(0,1fr); gap:20px; padding:20px 24px; align-items:start; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; padding:20px 24px; align-items:start; }
 
   /* 입력 폼 */
-  fieldset { border:1px solid var(--line); border-radius:8px; background:#fff; margin:0 0 14px; padding:16px; min-width:0; }
-  legend { font-weight:700; font-size:15px; float:left; width:100%; padding:0; margin-bottom:10px; }
-  legend + * { clear:both; }
+  .section { border:1px solid var(--line); border-radius:8px; background:#fff; margin:0 0 14px; padding:0 16px; }
+  .section[open] { padding-bottom:16px; }
+  .section > summary { font-weight:700; font-size:15px; padding:14px 0; cursor:pointer; }
   .row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; clear:both; }
   .f { display:block; margin-bottom:12px; }
   .f > span { display:block; font-weight:600; margin-bottom:4px; }
@@ -59,7 +59,6 @@
   #errors button { border:0; background:none; color:inherit; padding:2px 0; text-align:left; text-decoration:underline; cursor:pointer; }
   #done { background:#e9f5ec; border:1px solid #6da97c; border-radius:8px; padding:12px 16px; margin-bottom:12px; }
   .submit { width:100%; min-height:48px; font-size:16px; }
-  #history { margin-top:14px; }
   [hidden] { display:none !important; }
 
   /* 상품 페이지 미리보기: 이미지 → 상품명 → 가격 → 배송비 → 옵션 → 속성 → 상세설명 */
@@ -67,7 +66,7 @@
   .preview-title { padding:10px 20px; border-bottom:1px solid var(--line); color:var(--sub); font-size:12px; }
   .page { max-width:900px; margin:0 auto; padding:24px 20px 60px; }
   .top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; }
-  @container (max-width:600px) { .top { grid-template-columns:minmax(0,1fr); } }
+  @container (max-width:500px) { .top { grid-template-columns:minmax(0,1fr); } }
   .big { width:100%; aspect-ratio:1; object-fit:cover; display:grid; place-items:center; background:#eef0f3; color:var(--sub); }
   .shots { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .shots button { padding:0; border:2px solid transparent; background:none; cursor:pointer; }
@@ -92,6 +91,8 @@
   dialog pre { max-height:40vh; overflow:auto; background:var(--bg); padding:12px; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.5 Consolas,monospace; }
   .warn { color:#6b4a00; background:#fff3d6; padding:8px 12px; border-radius:6px; }
   .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  /* 넓은 창에서는 입력 6 : 미리보기 4. 더 좁으면 미리보기의 가격과 옵션이 이미지 아래로 밀리므로 1:1로 둔다. */
+  @media (min-width:1640px) { .layout { grid-template-columns:minmax(0,6fr) minmax(0,4fr); } }
   @media (max-width:900px) { .layout { grid-template-columns:minmax(0,1fr); padding:12px; } .preview { position:static; max-height:none; } }
 </style>
 </head>
@@ -105,17 +106,17 @@
 
 <div class="layout">
 <form id="form" novalidate autocomplete="off">
-  <fieldset>
-    <legend>상품 이미지</legend>
+  <details class="section" open>
+    <summary>상품 이미지</summary>
     <label class="f"><span>대표 이미지 (필수)</span><input type="file" id="mainImage" accept=".jpg,.jpeg,.png,.gif,.bmp">
       <p class="hint">1000×1000픽셀을 권장합니다. JPG, PNG, GIF, BMP</p></label>
     <div class="thumbs" id="mainThumb"></div>
     <label class="f"><span>추가 이미지 (최대 9장)</span><input type="file" id="extraImages" accept=".jpg,.jpeg,.png,.gif,.bmp" multiple></label>
     <div class="thumbs" id="extraThumb"></div>
-  </fieldset>
+  </details>
 
-  <fieldset>
-    <legend>기본 정보</legend>
+  <details class="section" open>
+    <summary>기본 정보</summary>
     <div class="row">
       <label class="f"><span>브랜드</span><input id="brand" data-keep></label>
       <label class="f"><span>품번</span><input id="styleNo"></label>
@@ -127,10 +128,10 @@
     <div class="results" id="categoryResults" hidden></div>
     <label class="f"><span>카테고리 번호 (필수)</span><input id="categoryId" inputmode="numeric" data-keep>
       <p class="hint" id="categoryName"></p></label>
-  </fieldset>
+  </details>
 
-  <fieldset>
-    <legend>가격</legend>
+  <details class="section" open>
+    <summary>가격</summary>
     <label class="f"><span>정상가 (필수)</span><input id="salePrice" type="number" min="10" step="10"></label>
     <div class="row">
       <label class="f"><span>할인</span><select id="discountType">
@@ -138,10 +139,10 @@
       <label class="f" id="discountBox"><span>할인 값 (필수)</span><input id="discountValue" type="number" min="1"></label>
     </div>
     <p class="hint" id="priceResult"></p>
-  </fieldset>
+  </details>
 
-  <fieldset>
-    <legend>배송</legend>
+  <details class="section" open>
+    <summary>배송</summary>
     <div class="row">
       <label class="f"><span>택배사</span><select id="deliveryCompany" data-keep>
         <option value="CJGLS">CJ대한통운</option><option value="HANJIN">한진택배</option><option value="HYUNDAI">롯데택배</option>
@@ -157,10 +158,10 @@
       <label class="f"><span>출고지 (필수)</span><select id="releaseAddress" data-keep></select></label>
       <label class="f"><span>반품·교환지 (필수)</span><select id="refundAddress" data-keep></select></label>
     </div>
-  </fieldset>
+  </details>
 
-  <fieldset>
-    <legend>색상·사이즈 옵션</legend>
+  <details class="section" open>
+    <summary>색상·사이즈 옵션</summary>
     <label class="f" for="colorInput"><span>색상</span></label>
     <div class="add"><input id="colorInput" placeholder="예: CH(차콜), BK(블랙)"><button class="btn" type="button" data-add="colors">색상 추가</button></div>
     <div class="chips" id="colorsChips"></div>
@@ -172,33 +173,59 @@
       <div class="add" style="margin:14px 0 8px"><input id="bulkStock" type="number" min="0" aria-label="한 번에 채울 재고" placeholder="재고 수량"><button class="btn" type="button" id="fillStock">모든 재고 채우기</button></div>
       <div class="scroll" id="comboTable"></div>
     </div>
-  </fieldset>
+  </details>
 
-  <fieldset>
-    <legend>상품 속성</legend>
+  <details class="section" open>
+    <summary>상품 속성</summary>
     <p class="hint" id="attributeHint" style="margin-bottom:10px"></p>
     <div id="attributeBox"></div>
-  </fieldset>
+  </details>
 
-  <fieldset>
-    <legend>상세설명</legend>
+  <details class="section" open>
+    <summary>상세설명</summary>
     <div id="measureBox" hidden>
       <strong>사이즈별 실측 (cm)</strong>
       <div class="scroll" id="measureTable"></div>
-      <p class="hint" style="margin-bottom:12px">해당 없는 항목은 모든 사이즈에서 비우면 표에서 빠집니다.</p>
+      <p class="hint" style="margin-bottom:12px">실측을 비운 사이즈는 상세정보에서 줄이 빠집니다. 해당 없는 항목은 모든 사이즈에서 비워 주세요.</p>
     </div>
-    <label class="f"><span>소재와 혼용률 (필수)</span><textarea id="material" placeholder="예: 울 50%, 나일론 50%"></textarea></label>
-    <label class="f"><span>측정 오차와 색상 차이 안내 (필수)</span><textarea id="sizeNote" data-keep>측정 방법에 따라 1~3cm의 오차가 있을 수 있습니다.
-화면에 따라 실제 색상과 다르게 보일 수 있습니다.</textarea></label>
+    <label class="f"><span>소재와 혼용률 (필수)</span><textarea id="material" placeholder="예: 겉감 / 모68% 폴리에스터32%"></textarea></label>
+    <label class="f"><span>측정 오차와 색상 차이 안내 (필수)</span><textarea id="sizeNote" data-keep>측정 각도에 따라 1~3(cm)의 오차가 있을 수 있으며,
+모니터 해상도에 따라 색상 차이가 날 수 있습니다.</textarea></label>
     <div id="photoBox"></div>
-    <label class="f"><span>배송 안내 (필수)</span><textarea id="deliveryNote" data-keep></textarea></label>
-    <label class="f"><span>교환·환불 안내 (필수)</span><textarea id="returnNote" data-keep></textarea></label>
-    <label class="f"><span>문의 안내 (필수)</span><textarea id="inquiryNote" data-keep></textarea>
-      <p class="hint">안내 글은 저장되어 다음 상품에도 채워집니다.</p></label>
-  </fieldset>
+    <p class="hint" style="margin-bottom:10px">아래 안내 글은 저장되어 다음 상품에도 채워집니다. <b>**글자**</b>는 빨간 강조, <b>__글자__</b>는 밑줄, 줄 맨 앞의 <b>~ </b>는 작은 글씨입니다.</p>
+    <label class="f"><span>배송 안내 (필수)</span><textarea id="deliveryNote" rows="5" data-keep>매장 재고 보유시 당일배송(2시이전 주문완료건)이 가능하나,
+그렇지 않은 경우(재고미보유, 재입고 등)에는 최소 3~7일 이상 소요 될 수 있습니다.
+모든 상품은 주문 순차 배송이 원칙이며,
+일부 상품의 경우 재고 소진 시 부득이하게 품절 연락을 드릴 수 있습니다.</textarea></label>
+    <label class="f"><span>교환·환불 안내 (필수)</span><textarea id="returnNote" rows="12" data-keep>모든 상품은 상품 수령일로부터 7일 이내 교환&amp;반품 접수 가능
 
-  <fieldset>
-    <legend>의류 상품정보제공고시</legend>
+**※교환 및 환불이 불가능**한 경우
+- 상품의 가치가 훼손 된 경우(향수, 화장품, 오염, 착용흔적 등)
+- 인위적으로 상품을 손상, 훼손 시킨 경우(택분실, 택훼손, 수선, 세탁 등)
+- 불량 체크를 하지 않으시고 착용, 세탁 하신 경우 절대 불가
+
+~ 배송 시 생길 수 있는 상품의 구김, 실밥, 초크 자국 등은 불량 사유가 될 수 없으며
+~ 이 같은 경우의 반품일 경우는 단순 변심으로 보며, 별도의 배송료와 반품 택배비가 들 수 있습니다.
+~ __사전 연락 없는 교환&amp;반품 배송은 반송처리__가 될 수 있습니다.
+~ 신중하고 현명한 쇼핑 에티켓 부탁드립니다. 감사합니다. 즐거운 쇼핑 되십시오.</textarea></label>
+    <label class="f"><span>문의 안내 (필수)</span><textarea id="inquiryNote" rows="8" data-keep>영업시간 - 10:00~20:00
+매장번호 - 053-812-1316
+매장주소 - 경북 경산시 중방동 364-4 1층 리스트
+
+전화문의는 매장 업무 및 고객응대로 통화 연결이 원활하지 않을 수 있으니,
+댓글, 1:1문의 또는 톡톡으로 문의하시면 보다 정확하고 빠른 답변을 받아보실 수 있습니다.
+즐거운 쇼핑 되세요^^</textarea></label>
+    <label class="f"><span>스토어 안내 문구</span><input id="storeNote" data-keep value="♥더 많은 리스트(경산점) 상품을 구경하고 싶으시다면?♥"></label>
+    <div class="row">
+      <label class="f"><span>스토어 이름</span><input id="storeName" data-keep value="리스트경산 : 네이버쇼핑 스마트스토어"></label>
+      <label class="f"><span>스토어 소개</span><input id="storeIntro" data-keep value="여성복 리스트 입니다"></label>
+    </div>
+    <label class="f"><span>스토어 주소</span><input id="storeLink" type="url" data-keep value="https://smartstore.naver.com/mimi3297">
+      <p class="hint">비우면 스토어 안내가 상세정보에서 빠집니다.</p></label>
+  </details>
+
+  <details class="section" open>
+    <summary>의류 상품정보제공고시</summary>
     <p class="hint" style="margin-bottom:10px">소재는 위에 입력한 내용을 씁니다. 색상과 치수는 옵션에서 자동으로 채워지고 고칠 수 있습니다.</p>
     <div class="row">
       <label class="f"><span>색상 (필수)</span><input id="noticeColor" data-auto></label>
@@ -209,10 +236,10 @@
     <label class="f"><span>세탁·취급 주의사항 (필수)</span><textarea id="caution"></textarea></label>
     <label class="f"><span>품질보증기준 (필수)</span><textarea id="warranty" data-keep>소비자분쟁해결기준(공정거래위원회 고시) 및 관계법령에 따릅니다.</textarea></label>
     <label class="f"><span>A/S 책임자와 전화번호 (필수)</span><input id="director" data-keep></label>
-  </fieldset>
+  </details>
 
-  <fieldset>
-    <legend>원산지와 A/S</legend>
+  <details class="section" open>
+    <summary>원산지와 A/S</summary>
     <div class="row">
       <label class="f"><span>원산지</span><select id="originCode" data-keep>
         <option value="00">국산</option><option value="02">수입산</option><option value="04">직접 입력</option></select></label>
@@ -220,12 +247,11 @@
     </div>
     <label class="f"><span>A/S 전화번호 (필수)</span><input id="asPhone" type="tel" data-keep></label>
     <label class="f"><span>A/S 안내 (필수)</span><textarea id="asGuide" data-keep></textarea></label>
-  </fieldset>
+  </details>
 
   <div id="errors" role="alert" tabindex="-1" hidden></div>
   <div id="done" role="status" hidden></div>
   <button class="btn primary submit">등록 내용 확인</button>
-  <details id="history"><summary>등록 기록</summary><div id="historyList"></div></details>
 </form>
 
 <section class="preview" aria-label="상품 페이지 미리보기">
@@ -266,13 +292,13 @@ const $ = id => document.getElementById(id);
 const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
 let categories = []; // 네이버에서 받은 카테고리. 비어 있으면 연결 전이다.
 const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType', 'deliveryCompany', 'deliveryFeeType', 'material', 'sizeNote',
-  'deliveryNote', 'returnNote', 'inquiryNote', 'noticeColor', 'noticeSize', 'manufacturer', 'packDate', 'caution', 'warranty', 'director',
+  'deliveryNote', 'returnNote', 'inquiryNote', 'storeNote', 'storeName', 'storeIntro', 'storeLink', 'noticeColor', 'noticeSize', 'manufacturer', 'packDate', 'caution', 'warranty', 'director',
   'originCode', 'originText', 'asPhone', 'asGuide', 'releaseAddress', 'refundAddress'];
 const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee'];
 const COMPANY = () => $('deliveryCompany').selectedOptions[0].text;
 const toNumber = v => v === '' ? null : Number(v);
 
-/* 저장: 기본값과 등록 기록. 앱에서는 app.py가 파일로, 브라우저에서는 localStorage에 저장한다. */
+/* 저장: 기본값과 등록 기록(화면에는 보이지 않고 같은 상품명을 안내할 때 쓴다). 앱에서는 app.py가 파일로, 브라우저에서는 localStorage에 저장한다. */
 const keepFields = document.querySelectorAll('[data-keep]');
 let store = {};
 try { store = JSON.parse(localStorage.getItem('store')) ?? {}; } catch {}
@@ -287,7 +313,6 @@ async function save(key, value) {
 function applyStore() {
   const saved = store.defaults ?? {};
   keepFields.forEach(el => { if (saved[el.id] != null) el.value = saved[el.id]; });
-  renderHistory();
   update();
 }
 window.addEventListener('pywebviewready', async () => {
@@ -512,19 +537,20 @@ function limitChecks(i) {
 }
 
 /* 오류 표시 */
+// 접어 둔 구역 안의 칸은 보이지 않으므로 펼친다.
+function openSection(id) {
+  const section = $(id)?.closest('.section');
+  if (section) section.open = true;
+}
 function showErrors(errors) {
   document.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
-  errors.forEach(e => $(e.field)?.setAttribute('aria-invalid', 'true'));
+  errors.forEach(e => {
+    $(e.field)?.setAttribute('aria-invalid', 'true');
+    openSection(e.field);
+  });
   $('errors').hidden = !errors.length;
   $('errors').innerHTML = errors.length ? `<strong>고칠 항목 ${errors.length}개</strong><ul>${errors.map(e =>
     `<li><button type="button" data-goto="${e.field}">${esc(e.msg)}</button></li>`).join('')}</ul>` : '';
-}
-
-/* 등록 기록 */
-function renderHistory() {
-  const list = store.history ?? [];
-  $('historyList').innerHTML = list.length ? `<table class="grid"><tr><th>날짜</th><th>상품명</th><th>결과</th></tr>${list.map(h =>
-    `<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td><td>${esc(h.result)}</td></tr>`).join('')}</table>` : '<p class="hint">아직 기록이 없습니다.</p>';
 }
 
 /* 이벤트 */
@@ -598,7 +624,7 @@ $('form').addEventListener('click', e => {
     update();
     loadAttributes();
   }
-  if (d.goto) { $(d.goto)?.focus(); $(d.goto)?.scrollIntoView({ block: 'center' }); }
+  if (d.goto) { openSection(d.goto); $(d.goto)?.focus(); $(d.goto)?.scrollIntoView({ block: 'center' }); }
   if (el.id === 'newProduct') location.reload();
 });
 $('fillStock').addEventListener('click', () => {
@@ -608,6 +634,7 @@ $('fillStock').addEventListener('click', () => {
   renderOptions();
 });
 $('page').addEventListener('click', e => {
+  if (e.target.closest('a')) e.preventDefault(); // 미리보기의 링크를 눌러 앱 화면이 바뀌지 않게 한다.
   const el = e.target.closest('[data-shot]');
   if (el) { shot = Number(el.dataset.shot); renderPreview(readForm()); }
 });
@@ -649,7 +676,6 @@ $('cancel').addEventListener('click', () => $('confirm').close());
 async function record(result) {
   const entry = { date: new Date().toLocaleString('ko-KR'), name: pending.name, result };
   await save('history', [entry, ...(store.history ?? [])].slice(0, 100));
-  renderHistory();
   return entry;
 }
 function finish(html) {
@@ -716,7 +742,7 @@ $('register').addEventListener('click', async () => {
     if (entry) say('결과를 확인하지 못했습니다. 스마트스토어센터의 상품 목록에서 등록 여부를 먼저 확인해 주세요.');
     else reject([{ field: error.field ?? '', msg: error.message }]);
   }
-  if (entry) { await save('history', store.history); renderHistory(); }
+  if (entry) await save('history', store.history);
   busy = $('cancel').disabled = false;
   $('register').disabled = !retry;
 });

@@ -14,7 +14,7 @@ function sample(overrides = {}) {
     deliveryCompany: 'CJGLS', deliveryFeeType: 'CONDITIONAL_FREE', baseFee: 3000, freeOver: 60000, returnFee: 3000, exchangeFee: 6000,
     colors: ['CH(차콜)', 'IV(아이보리)', 'BK(블랙)'], sizes: ['55', '66', '77'], combos: {}, measures: {},
     material: '울 50%, 나일론 50%', sizeNote: '오차 안내', photos: {},
-    deliveryNote: '배송글', returnNote: '환불글', inquiryNote: '문의글',
+    storeNote: '더 보기', storeName: '우리 스토어', storeIntro: '여성복', storeLink: 'https://smartstore.naver.com/test', deliveryNote: '배송글', returnNote: '환불글', inquiryNote: '문의글',
     noticeColor: '차콜, 아이보리, 블랙', noticeSize: '55, 66, 77', manufacturer: '제조사', caution: '드라이클리닝', packDate: '2026-11',
     warranty: '관계법령에 따름', director: '담당자 02-0000-0000', originCode: '00', originText: '', asPhone: '02-0000-0000', asGuide: '전화 문의',
     connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [],
@@ -96,9 +96,9 @@ test('빠지거나 잘못된 항목을 알려 준다', () => {
 
 test('상세설명은 레퍼런스 순서를 따른다', () => {
   const html = buildDetail(sample(), urlOf);
-  const order = ['울 니트 T100', '품번 T100', 'SIZE', '55 / 66 / 77', '어깨', '가슴', '팔길이', '총장', 'COLOR', 'CH(차콜) / IV(아이보리) / BK(블랙)',
-    'FABRIC', '울 50%', '오차 안내', '<strong>CH(차콜)', 'CH(차콜)-1.jpg', 'CH(차콜)-2.jpg', '<strong>IV(아이보리)', 'IV(아이보리)-1.jpg',
-    '<strong>BK(블랙)', 'BK(블랙)-1.jpg', '배송글', '환불글', '문의글'];
+  const order = ['♥테스트브랜드 울 니트♥', 'T100', '사이즈', '55, 66, 77', '55 / 어깨40 가슴50 팔길이58 총장60', '77 / 어깨40', '컬러',
+    'CH(차콜), IV(아이보리), BK(블랙)', '소재', '울 50%', '오차 안내', '<em>CH(차콜)', 'CH(차콜)-1.jpg', 'CH(차콜)-2.jpg', '<em>IV(아이보리)', 'IV(아이보리)-1.jpg',
+    '<em>BK(블랙)', 'BK(블랙)-1.jpg', '&lt;&lt;배송&gt;&gt;', '배송글', '《교환&amp;환불》', '환불글', '《문의》', '문의글', '더 보기', '우리 스토어', '여성복'];
   let at = -1;
   for (const text of order) {
     const next = html.indexOf(text, at + 1);
@@ -114,8 +114,28 @@ test('모두 비운 실측 항목은 표에서 뺀다', () => {
   assert.ok(!buildDetail(p, urlOf).includes('팔길이'));
 });
 
+test('실측을 비운 사이즈는 줄을 뺀다', () => {
+  const p = sample();
+  p.measures['77'] = { shoulder: null };
+  assert.deepEqual(validate(p), []);
+  const html = buildDetail(p, urlOf);
+  assert.ok(html.includes('55, 66, 77') && html.includes('66 / 어깨') && !html.includes('77 / 어깨'));
+  p.measures = {};
+  assert.deepEqual(fields(p), ['measure-0-shoulder']);
+});
+
+test('안내 글의 표시를 모양으로 바꾼다', () => {
+  const html = buildDetail(sample({ returnNote: '**불가능**한 경우\n~ __사전 연락__ <b>' }), urlOf);
+  assert.ok(html.includes('underline">불가능</strong>한 경우<br><span style="font-size:12px"><span style="text-decoration:underline">사전 연락</span> &lt;b&gt;</span>'));
+});
+
+test('스토어 주소가 없으면 스토어 안내를 뺀다', () => {
+  assert.ok(!buildDetail(sample({ storeLink: '' }), urlOf).includes('↓'));
+  assert.deepEqual(fields(sample({ storeLink: 'https://example.com' })), ['storeLink']);
+});
+
 test('입력한 글은 이스케이프한다', () => {
-  const html = buildDetail(sample({ name: '<script>x</script>', material: '울<b>\n면' }), urlOf);
+  const html = buildDetail(sample({ title: '<script>x</script>', material: '울<b>\n면' }), urlOf);
   assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('울&lt;b&gt;<br>면'));
 });
