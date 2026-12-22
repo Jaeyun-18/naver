@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- 상품 페이지 미리보기. index.html 안에 표시되고, 입력값을 메시지로 받아 그린다. 외부 요청은 모두 막는다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; form-action 'none'">
+<title>상품 페이지 미리보기</title>
+<style>
+  :root { --ink:#1d2129; --sub:#5b6472; --line:#d9dde4; --accent:#234f8f; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:#fff; font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif; container-type:inline-size; }
+  button, select { font:inherit; color:inherit; }
+  select { width:100%; min-height:38px; padding:7px 10px; border:1px solid #aab2bf; border-radius:6px; background:#fff; }
+  .hint { color:var(--sub); font-size:12px; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+
+  /* 이미지 → 상품명 → 가격 → 배송비 → 옵션 → 속성 → 상세설명 */
+  .preview-title { padding:10px 20px; border-bottom:1px solid var(--line); color:var(--sub); font-size:12px; }
+  .page { max-width:900px; margin:0 auto; padding:24px 20px 60px; }
+  .top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; }
+  @container (max-width:500px) { .top { grid-template-columns:minmax(0,1fr); } }
+  .big { width:100%; aspect-ratio:1; object-fit:cover; display:grid; place-items:center; background:#eef0f3; color:var(--sub); }
+  .shots { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .shots button { padding:0; border:2px solid transparent; background:none; cursor:pointer; }
+  .shots button[aria-pressed=true] { border-color:var(--ink); }
+  .shots img { width:56px; height:56px; object-fit:cover; display:block; }
+  .p-name { font-size:21px; line-height:1.4; margin:0 0 14px; font-weight:500; overflow-wrap:anywhere; }
+  .p-before { color:var(--sub); text-decoration:line-through; }
+  .p-price { font-size:26px; font-weight:700; margin:0; }
+  .p-rate { color:#d0312d; margin-right:8px; }
+  .p-block { border-top:1px solid var(--line); margin-top:16px; padding-top:16px; }
+  .p-block p { margin:0 0 4px; }
+  .p-block select { margin-bottom:8px; }
+  .page h3 { font-size:16px; margin:40px 0 10px; }
+  .info { width:100%; border-collapse:collapse; table-layout:fixed; border-top:1px solid var(--ink); }
+  .info th, .info td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; font-weight:400; overflow-wrap:anywhere; white-space:pre-line; }
+  .info th { width:30%; background:#f8f9fb; color:var(--sub); }
+  .detail { padding:24px 0; overflow-x:auto; font-size:15px; }
+</style>
+</head>
+<body>
+<div class="preview-title">상품 페이지 미리보기 · 구매 버튼, 리뷰, 추천 상품은 네이버가 따로 표시합니다</div>
+<div class="page" id="page"></div>
+
+<script src="product.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let product = null; // index.html에서 마지막으로 받은 입력값
+const urls = new Map(); // index.html의 사진 주소 → 이 화면에서 만든 주소. 파일로 연 화면끼리는 사진 주소를 함께 쓸 수 없다.
+function localUrl(img) {
+  if (!urls.has(img.url)) urls.set(img.url, URL.createObjectURL(img.file));
+  return urls.get(img.url);
+}
+window.addEventListener('message', e => {
+  if (e.source !== window.parent) return;
+  product = e.data;
+  renderPreview(product);
+});
+
+let shot = 0;
+function sizeOptions(p, color) {
+  return combosOf(p).filter(c => c.color === color && c.usable).map(c =>
+    `<option ${c.stock === 0 ? 'disabled' : ''}>${esc(c.size)}${priceTag(c.price)}${c.stock === 0 ? ' (품절)' : ''}</option>`).join('');
+}
+const priceTag = n => n ? ` (${n > 0 ? '+' : ''}${won(n)})` : '';
+function optionSelects(p) {
+  const combos = combosOf(p).filter(c => c.usable);
+  if (!combos.length) return '<p class="hint">색상과 사이즈를 추가하면 여기에 표시됩니다.</p>';
+  if (!p.colors.length) return `<select aria-label="사이즈 옵션"><option>사이즈</option>${sizeOptions(p, null)}</select>`;
+  const colors = p.colors.filter(c => combos.some(x => x.color === c));
+  const list = colors.map(c => {
+    const only = p.sizes.length ? null : combos.find(x => x.color === c);
+    return `<option value="${esc(c)}" ${only?.stock === 0 ? 'disabled' : ''}>${esc(c)}${only ? priceTag(only.price) + (only.stock === 0 ? ' (품절)' : '') : ''}</option>`;
+  }).join('');
+  return `<select id="pColor" aria-label="색상 옵션"><option value="">색상</option>${list}</select>` +
+    (p.sizes.length ? '<select id="pSize" aria-label="사이즈 옵션" disabled><option>사이즈</option></select>' : '');
+}
+
+function renderPreview(p) {
+  const images = [p.mainImage, ...p.extraImages].filter(Boolean);
+  shot = Math.min(shot, Math.max(images.length - 1, 0));
+  const price = finalPrice(p);
+  const discounted = p.discountType !== 'NONE' && p.salePrice && p.discountValue > 0 && price > 0;
+  const rate = p.discountType === 'PERCENT' ? p.discountValue : Math.floor((p.salePrice - price) / p.salePrice * 100);
+  const fee = { FREE: '무료배송', PAID: won(p.baseFee ?? 0), CONDITIONAL_FREE: `${won(p.baseFee ?? 0)} (${won(p.freeOver ?? 0)} 이상 구매 시 무료)` }[p.deliveryFeeType];
+  const origin = p.originCode === '00' ? '국산' : p.originCode === '02' ? `수입산${p.originText ? ` (${p.originText})` : ''}` : p.originText;
+
+  $('page').innerHTML = `
+    <div class="top">
+      <div>
+        ${images.length ? `<img class="big" src="${localUrl(images[shot])}" alt="상품 이미지">` : '<div class="big">대표 이미지</div>'}
+        <div class="shots">${images.length > 1 ? images.map((img, i) => `<button type="button" data-shot="${i}" aria-pressed="${i === shot}" aria-label="${i + 1}번째 이미지"><img src="${localUrl(img)}" alt=""></button>`).join('') : ''}</div>
+      </div>
+      <div>
+        <h2 class="p-name">${esc(p.name) || '상품명'}</h2>
+        ${discounted ? `<span class="p-before">${won(p.salePrice)}</span>` : ''}
+        <p class="p-price">${discounted ? `<span class="p-rate">${rate}%</span>${won(price)}` : won(p.salePrice ?? 0)}</p>
+        <div class="p-block"><p>택배배송 · ${esc(p.companyName)}</p><p>배송비 ${fee}</p></div>
+        <div class="p-block">${optionSelects(p)}</div>
+      </div>
+    </div>
+    <h3>상품정보</h3>
+    ${infoTable([['상품상태', '신상품'], ['브랜드', p.brand], ['품번', p.styleNo], ['제조사', p.manufacturer], ['원산지', origin],
+      ...(p.connected ? p.attributes.filter(a => a.values.some(v => v.selected)).map(a => [esc(a.name), a.values.filter(v => v.selected).map(v => v.name).join(', ')])
+        : [['사용대상, 핏, 주요소재, 소매기장', '네이버 연결 후 선택']])])}
+    <h3>상세정보</h3>
+    <div class="detail">${buildDetail(p, localUrl)}</div>
+    <h3>상품정보 제공고시</h3>
+    ${infoTable([['제품 소재', p.material], ['색상', p.noticeColor], ['치수', p.noticeSize], ['제조자(사)', p.manufacturer],
+      ['세탁방법 및 취급시 주의사항', p.caution], ['제조연월', p.packDate], ['품질보증기준', p.warranty], ['A/S 책임자와 전화번호', p.director]])}
+    <h3>A/S 안내</h3>
+    ${infoTable([['전화번호', p.asPhone], ['안내', p.asGuide]])}
+    <h3>반품·교환</h3>
+    ${infoTable([['반품 배송비', won(p.returnFee ?? 0)], ['교환 배송비', won(p.exchangeFee ?? 0)]])}`;
+}
+
+$('page').addEventListener('click', e => {
+  if (e.target.closest('a')) e.preventDefault(); // 미리보기의 링크를 눌러 앱 화면이 바뀌지 않게 한다.
+  const el = e.target.closest('[data-shot]');
+  if (el) { shot = Number(el.dataset.shot); renderPreview(product); }
+});
+$('page').addEventListener('change', e => {
+  if (e.target.id !== 'pColor' || !$('pSize')) return;
+  $('pSize').disabled = !e.target.value;
+  $('pSize').innerHTML = '<option>사이즈</option>' + (e.target.value ? sizeOptions(product, e.target.value) : '');
+});
+</script>
+</body>
+</html>

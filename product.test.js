@@ -1,7 +1,7 @@
 // 실행: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { suggestName, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('./product.js');
+const { suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('./product.js');
 
 const urlOf = img => `https://example.test/${img.name}`;
 
@@ -94,11 +94,15 @@ test('빠지거나 잘못된 항목을 알려 준다', () => {
   assert.deepEqual(fields(p), ['measure-1-chest']);
 });
 
+test('색상 코드에 한글 이름을 붙인다', () => {
+  assert.deepEqual(['CH', 'bk', 'CH(차콜)', '블랙', 'GR', 'ZZ'].map(colorLabel), ['CH(차콜)', 'BK(블랙)', 'CH(차콜)', '블랙', 'GR', 'ZZ']);
+});
+
 test('상세설명은 레퍼런스 순서를 따른다', () => {
   const html = buildDetail(sample(), urlOf);
   const order = ['♥테스트브랜드 울 니트♥', 'T100', '사이즈', '55, 66, 77', '55 / 어깨40 가슴50 팔길이58 총장60', '77 / 어깨40', '컬러',
-    'CH(차콜), IV(아이보리), BK(블랙)', '소재', '울 50%', '오차 안내', '<em>CH(차콜)', 'CH(차콜)-1.jpg', 'CH(차콜)-2.jpg', '<em>IV(아이보리)', 'IV(아이보리)-1.jpg',
-    '<em>BK(블랙)', 'BK(블랙)-1.jpg', '&lt;&lt;배송&gt;&gt;', '배송글', '《교환&amp;환불》', '환불글', '《문의》', '문의글', '더 보기', '우리 스토어', '여성복'];
+    'CH(차콜), IV(아이보리), BK(블랙)', '소재', '울 50%', '오차 안내', 'CH(차콜)-1.jpg', 'CH(차콜)-2.jpg', '<em>CH(차콜)', 'IV(아이보리)-1.jpg', '<em>IV(아이보리)',
+    'BK(블랙)-1.jpg', '<em>BK(블랙)', '&lt;&lt;배송&gt;&gt;', '배송글', '《교환&amp;환불》', '환불글', '《문의》', '문의글', '더 보기', '우리 스토어', '여성복'];
   let at = -1;
   for (const text of order) {
     const next = html.indexOf(text, at + 1);

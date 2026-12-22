@@ -1,5 +1,5 @@
 // 화면과 무관한 계산: 옵션 조합, 가격, 입력 검사, 상세설명, 전송 내용.
-// index.html이 불러 쓰고, product.test.js가 Node로 검사한다.
+// index.html과 preview.html이 불러 쓰고, product.test.js가 Node로 검사한다.
 // 필드 이름은 커머스API 문서 2.92.0의 POST /v2/products와 대조했다.
 
 const MEASURES = [['shoulder', '어깨'], ['chest', '가슴'], ['sleeve', '팔길이'], ['length', '총장']];
@@ -7,9 +7,20 @@ const MEASURES = [['shoulder', '어깨'], ['chest', '가슴'], ['sleeve', '팔�
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const won = n => Number(n).toLocaleString('ko-KR') + '원';
+const infoTable = rows => `<table class="info">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v || '-')}</td></tr>`).join('')}</table>`;
 const isInt = n => Number.isInteger(n);
 
 const suggestName = p => [p.brand, p.title, p.styleNo].filter(Boolean).join(' ');
+
+// 색상 코드만 입력하면 한글 이름을 붙인다. GR처럼 그레이와 그린에 모두 쓰이는 코드는 넣지 않는다.
+const COLOR_NAMES = {
+  BK: '블랙', WH: '화이트', IV: '아이보리', CR: '크림', GY: '그레이', CH: '차콜', BE: '베이지', BR: '브라운', CM: '카멜', KH: '카키',
+  NV: '네이비', BL: '블루', SB: '스카이블루', GN: '그린', MT: '민트', YE: '옐로우', OR: '오렌지', RD: '레드', WN: '와인', PK: '핑크', PP: '퍼플',
+};
+const colorLabel = text => {
+  const code = text.toUpperCase();
+  return COLOR_NAMES[code] ? `${code}(${COLOR_NAMES[code]})` : text;
+};
 
 const comboKey = (color, size) => JSON.stringify([color, size]);
 
@@ -201,8 +212,9 @@ function buildDetail(p, urlOf) {
   for (const color of p.colors) {
     const photos = p.photos[color] || [];
     if (photos.length) {
-      html += section(esc(color), photos.map(img =>
-        `<img src="${esc(urlOf(img))}" alt="${esc(color)}" style="max-width:100%">`).join('<br>'));
+      html += line(14, photos.map(img =>
+        `<img src="${esc(urlOf(img))}" alt="${esc(color)}" style="max-width:100%">`).join('<br>'))
+        + line(18, `<strong><em>${esc(color)}</em></strong>`) + gap + gap;
     }
   }
   html += '<div style="color:#555555">\n';
@@ -306,5 +318,5 @@ function buildPayload(p, urlOf) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { suggestName, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
+  module.exports = { suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
 }

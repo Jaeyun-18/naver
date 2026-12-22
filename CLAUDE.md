@@ -60,7 +60,10 @@
 
 ## 현재 구조
 
-- `index.html`: 입력 폼, 상품 페이지 미리보기, 등록 확인. 화면에서 직접 나가는 외부 요청은 막혀 있고, 통신은 `app.py`를 거친다.
+- `index.html`: 입력 폼, 등록 확인 창, 네이버 연결 창의 구성. 화면에서 직접 나가는 외부 요청은 막혀 있고, 통신은 `app.py`를 거친다.
+- `index.css`: `index.html`의 모양
+- `index.js`: `index.html`의 동작. 입력 읽기, 저장, 옵션과 사진, 오류 표시, 등록, 네이버 연결
+- `preview.html`: 상품 페이지 미리보기. `index.html` 안에 iframe으로 표시되고, 입력값을 메시지(`postMessage`)로 받아 그린다.
 - `product.js`: 옵션 조합, 입력 검사(`validate`), 상세설명(`buildDetail`), 전송 내용 생성(`buildPayload`)
 - `product.test.js`: 위 계산의 테스트. `node --test`로 실행한다.
 - `app.py`: `index.html`을 Windows 창으로 띄우고, 기본값과 기록을 `%APPDATA%\naver-register\data.json`에 저장한다.
@@ -68,7 +71,7 @@
 - `test_app.py`, `test_naver.py`: 저장과 네이버 연결 테스트. `.venv\Scripts\python -m unittest`로 실행한다.
 - 앱 실행: `.venv\Scripts\python app.py`
 - exe 만들기 (결과는 `dist\naver-register`, 화면이나 코드를 바꾸면 다시 만든다):
-  `.venv\Scripts\pyinstaller --noconfirm --clean --windowed --onedir --name naver-register --specpath build --add-data "%CD%\index.html;." --add-data "%CD%\product.js;." app.py` (명령 프롬프트 기준. PowerShell에서는 `%CD%` 대신 `$PWD`)
+  `.venv\Scripts\pyinstaller --noconfirm --clean --windowed --onedir --name naver-register --specpath build --add-data "%CD%\index.html;." --add-data "%CD%\index.css;." --add-data "%CD%\index.js;." --add-data "%CD%\preview.html;." --add-data "%CD%\product.js;." app.py` (명령 프롬프트 기준. PowerShell에서는 `%CD%` 대신 `$PWD`)
 
 ## 기술과 코드 규칙
 

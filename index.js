@@ -1,0 +1,423 @@
+const $ = id => document.getElementById(id);
+const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
+let categories = []; // 네이버에서 받은 카테고리. 비어 있으면 연결 전이다.
+const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType', 'deliveryCompany', 'deliveryFeeType', 'material', 'sizeNote',
+  'deliveryNote', 'returnNote', 'inquiryNote', 'storeNote', 'storeName', 'storeIntro', 'storeLink', 'noticeColor', 'noticeSize', 'manufacturer', 'packDate', 'caution', 'warranty', 'director',
+  'originCode', 'originText', 'asPhone', 'asGuide', 'releaseAddress', 'refundAddress'];
+const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee'];
+const toNumber = v => v === '' ? null : Number(v);
+
+/* 저장: 기본값과 등록 기록(화면에는 보이지 않고 같은 상품명을 안내할 때 쓴다). 앱에서는 app.py가 파일로, 브라우저에서는 localStorage에 저장한다. */
+const keepFields = document.querySelectorAll('[data-keep]');
+let store = {};
+try { store = JSON.parse(localStorage.getItem('store')) ?? {}; } catch {}
+async function save(key, value) {
+  store[key] = value;
+  try {
+    if (window.pywebview) await window.pywebview.api.save(key, value);
+    else localStorage.setItem('store', JSON.stringify(store));
+    return true;
+  } catch { return false; }
+}
+function applyStore() {
+  const saved = store.defaults ?? {};
+  keepFields.forEach(el => { if (saved[el.id] != null) el.value = saved[el.id]; });
+  update();
+}
+window.addEventListener('pywebviewready', async () => {
+  store = await window.pywebview.api.load();
+  applyStore();
+  if (await window.pywebview.api.connection()) loadNaver();
+  else $('openConnect').hidden = false;
+});
+
+// 아직 목록을 받지 못한 출고지·반품지는 빈 값으로 덮어쓰지 않는다.
+const saveDefaults = () => save('defaults', Object.fromEntries([...keepFields].map(k =>
+  [k.id, k.tagName === 'SELECT' && !k.options.length ? store.defaults?.[k.id] : k.value])));
+
+/* 입력 읽기 */
+function readForm() {
+  const p = { ...state };
+  TEXTS.forEach(id => { p[id] = $(id).value.trim(); });
+  NUMBERS.forEach(id => { p[id] = toNumber($(id).value); });
+  p.companyName = $('deliveryCompany').selectedOptions[0].text;
+  p.connected = categories.length > 0;
+  p.categoryName = categories.find(c => c.id === p.categoryId)?.name ?? '';
+  return p;
+}
+// 사용자가 직접 고치지 않은 칸만 자동으로 채운다.
+function autofill() {
+  const values = {
+    name: suggestName({ brand: $('brand').value.trim(), title: $('title').value.trim(), styleNo: $('styleNo').value.trim() }),
+    noticeColor: state.colors.join(', '), noticeSize: state.sizes.join(', '),
+  };
+  for (const [id, value] of Object.entries(values)) if (!$(id).dataset.edited) $(id).value = value;
+}
+
+/* 옵션, 실측, 색상별 사진 */
+function addOptions(kind) {
+  const input = $(kind === 'colors' ? 'colorInput' : 'sizeInput');
+  let values = input.value.split(',').map(v => v.trim()).filter(Boolean);
+  if (kind === 'colors') values = values.map(colorLabel);
+  input.value = '';
+  if (!values.length) return;
+  $('colorInput').removeAttribute('aria-invalid');
+  state[kind] = [...new Set([...state[kind], ...values])];
+  renderOptions();
+}
+function renderOptions() {
+  for (const kind of ['colors', 'sizes']) {
+    $(kind + 'Chips').innerHTML = state[kind].map((v, i) =>
+      `<span class="chip">${esc(v)}<button type="button" data-remove="${kind}" data-i="${i}" aria-label="${esc(v)} 삭제">✕</button></span>`).join('');
+  }
+  const combos = combosOf(state);
+  $('comboBox').hidden = !combos.length;
+  $('comboTable').innerHTML = `<table class="grid"><tr><th>옵션</th><th>재고</th><th>추가 금액</th><th>판매</th></tr>${combos.map((c, i) => {
+    const label = esc([c.color, c.size].filter(Boolean).join(' / '));
+    return `<tr><td>${label}</td>
+      <td><input type="number" min="0" id="combo-${i}-stock" data-combo="stock" data-i="${i}" value="${c.stock ?? ''}" aria-label="${label} 재고"></td>
+      <td><input type="number" step="10" id="combo-${i}-price" data-combo="price" data-i="${i}" value="${c.price ?? ''}" aria-label="${label} 추가 금액"></td>
+      <td><input type="checkbox" id="combo-${i}-usable" data-combo="usable" data-i="${i}" ${c.usable ? 'checked' : ''} aria-label="${label} 판매"></td></tr>`;
+  }).join('')}</table>`;
+
+  $('measureBox').hidden = !state.sizes.length;
+  $('measureTable').innerHTML = `<table class="grid"><tr><th>사이즈</th>${MEASURES.map(m => `<th>${m[1]}</th>`).join('')}</tr>${state.sizes.map((s, i) =>
+    `<tr><td>${esc(s)}</td>${MEASURES.map(([k, label]) =>
+      `<td><input type="number" min="0" step="0.1" id="measure-${i}-${k}" data-measure="${k}" data-i="${i}" value="${state.measures[s]?.[k] ?? ''}" aria-label="${esc(s)} ${label}"></td>`).join('')}</tr>`).join('')}</table>`;
+  renderPhotos();
+  update();
+}
+const thumb = (img, attrs) => `<span><img src="${img.url}" alt="${esc(img.name)}"><button type="button" ${attrs} aria-label="${esc(img.name)} 삭제">✕</button></span>`;
+function renderPhotos() {
+  $('mainThumb').innerHTML = state.mainImage ? thumb(state.mainImage, 'data-unimage="main"') : '';
+  $('extraThumb').innerHTML = state.extraImages.map((img, i) => thumb(img, `data-unimage="extra" data-i="${i}"`)).join('');
+  $('photoBox').innerHTML = state.colors.map((c, ci) => `<label class="f"><span>${esc(c)} 사진</span>
+    <input type="file" accept=".jpg,.jpeg,.png,.gif,.bmp" multiple data-photo="${ci}"></label>
+    <div class="thumbs" style="margin-bottom:12px">${(state.photos[c] || []).map((img, i) => thumb(img, `data-unimage="photo" data-color="${ci}" data-i="${i}"`)).join('')}</div>`).join('');
+}
+// 네이버는 확장자가 아니라 실제 파일 내용으로 형식을 확인한다.
+async function isImage(file) {
+  const b = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  return ['255,216,255', '137,80,78,71', '71,73,70,56', '66,77'].some(head => b.join().startsWith(head));
+}
+async function readImages(input) {
+  const all = [...input.files];
+  const checks = await Promise.all(all.map(isImage));
+  const ok = all.filter((f, i) => checks[i] && f.size < 9.9e6); // 네이버는 요청당 10MB 미만만 받는다.
+  input.value = '';
+  if (ok.length < all.length) showErrors([{ field: input.id, msg: '10MB보다 작은 JPG, PNG, GIF, BMP 이미지만 넣을 수 있습니다. 이름만 바뀐 파일이면 다시 저장해 주세요.' }]);
+  return ok.map(f => ({ name: f.name, file: f, url: URL.createObjectURL(f) }));
+}
+
+/* 상품 페이지 미리보기: 입력값을 preview.html로 보낸다. 처음 열릴 때 놓친 값은 load에서 다시 보낸다. */
+const renderPreview = p => $('preview').contentWindow.postMessage(p, '*');
+$('preview').addEventListener('load', () => update());
+
+function update() {
+  autofill();
+  const p = readForm();
+  $('discountBox').hidden = p.discountType === 'NONE';
+  $('baseFeeBox').hidden = p.deliveryFeeType === 'FREE';
+  $('freeOverBox').hidden = p.deliveryFeeType !== 'CONDITIONAL_FREE';
+  $('originBox').hidden = p.originCode === '00';
+  $('originLabel').textContent = p.originCode === '02' ? '수입사 (필수)' : '원산지 내용 (필수)';
+  const price = finalPrice(p);
+  $('priceResult').textContent = p.discountType !== 'NONE' && p.salePrice && p.discountValue > 0 && price > 0 ? `할인된 가격: ${won(price)}` : '';
+  $('categoryName').textContent = p.connected ? p.categoryName : '네이버에 연결하면 검색해서 고를 수 있습니다.';
+  renderPreview(p);
+}
+
+/* 네이버에서 받은 목록: 카테고리, 출고지·반품지, 상품 속성 */
+async function loadNaver() {
+  const api = window.pywebview.api;
+  $('naverStatus').textContent = '네이버 정보를 불러오는 중…';
+  const [cats, books] = await Promise.all([api.categories(), api.addresses()]);
+  const failed = [cats, books].find(r => !r.ok);
+  $('naverStatus').textContent = failed ? failed.message : '네이버 연결됨';
+  $('openConnect').hidden = !failed; // 연결된 동안에는 버튼을 숨긴다.
+  if (failed) return;
+  // 의류를 파는 앱이므로 패션의류를 먼저 보여 준다.
+  const rank = c => c.name.startsWith('패션의류') ? 0 : 1;
+  categories = cats.data.sort((a, b) => rank(a) - rank(b));
+  for (const [id, list] of [['releaseAddress', books.data.release], ['refundAddress', books.data.refund]]) {
+    $(id).innerHTML = list.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+    if (list.some(a => String(a.id) === store.defaults?.[id])) $(id).value = store.defaults[id];
+  }
+  $('categorySearchBox').hidden = $('addressBox').hidden = false;
+  $('mode').hidden = true;
+  $('register').textContent = '네이버에 등록 (전시 중지)';
+  update();
+  loadAttributes();
+}
+function searchCategories() {
+  const words = $('categorySearch').value.trim().split(/\s+/).filter(Boolean);
+  const found = words.length ? categories.filter(c => words.every(w => c.name.includes(w))) : [];
+  $('categoryResults').hidden = !words.length;
+  $('categoryResults').innerHTML = found.slice(0, 30).map(c => `<button type="button" data-category="${esc(c.id)}">${esc(c.name.replaceAll('>', ' > '))}</button>`).join('') +
+    (found.length > 30 ? `<p class="hint">${found.length}개 중 30개만 보입니다. 단어를 더 넣어 주세요.</p>` : found.length ? '' : '<p class="hint">검색 결과가 없습니다.</p>');
+}
+async function loadAttributes() {
+  const { categoryId, categoryName } = readForm();
+  const chosen = new Set(state.attributes.flatMap(a => a.values.filter(v => v.selected).map(v => v.id)));
+  state.attributes = [];
+  state.categoryBlocked = null;
+  let hint = '카테고리를 고르면 속성이 나옵니다.';
+  if (categoryName) {
+    renderAttributes('속성을 불러오는 중…');
+    const result = await window.pywebview.api.category(categoryId);
+    if ($('categoryId').value.trim() !== categoryId) return; // 그사이 다른 카테고리를 골랐다.
+    if (result.ok) {
+      state.attributes = result.data.attributes;
+      state.categoryBlocked = result.data.blocked;
+      state.attributes.forEach(a => a.values.forEach(v => { v.selected = chosen.has(v.id); }));
+      hint = state.attributes.length ? '구매자가 검색할 때 쓰입니다. 해당하는 것만 고르세요.' : '이 카테고리에는 고를 속성이 없습니다.';
+    } else hint = result.message;
+  }
+  renderAttributes(hint);
+  update();
+}
+function renderAttributes(hint) {
+  $('attributeHint').textContent = hint;
+  $('attributeBox').innerHTML = state.attributes.map((a, i) => a.multi
+    ? `<strong id="attr-${i}">${esc(a.name)}${a.max ? ` (최대 ${a.max}개)` : ''}</strong><div class="checks" role="group" aria-labelledby="attr-${i}">${a.values.map((v, n) =>
+      `<label><input type="checkbox" data-attr="${i}" data-value="${n}" ${v.selected ? 'checked' : ''}>${esc(v.name)}</label>`).join('')}</div>`
+    : `<label class="f"><span>${esc(a.name)}</span><select data-attr="${i}"><option value="">선택 안 함</option>${a.values.map((v, n) =>
+      `<option value="${n}" ${v.selected ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>`).join('');
+  state.attributes.forEach((a, i) => limitChecks(i));
+}
+// 최대 개수를 고르면 나머지를 고를 수 없게 한다.
+function limitChecks(i) {
+  const a = state.attributes[i];
+  const full = a.multi && a.max && a.values.filter(v => v.selected).length >= a.max;
+  document.querySelectorAll(`input[data-attr="${i}"]`).forEach(el => { el.disabled = full && !el.checked; });
+}
+
+/* 오류 표시 */
+// 접어 둔 구역 안의 칸은 보이지 않으므로 펼친다.
+function openSection(id) {
+  const section = $(id)?.closest('.section');
+  if (section) section.open = true;
+}
+function showErrors(errors) {
+  document.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+  errors.forEach(e => {
+    $(e.field)?.setAttribute('aria-invalid', 'true');
+    openSection(e.field);
+  });
+  $('errors').hidden = !errors.length;
+  $('errors').innerHTML = errors.length ? `<strong>고칠 항목 ${errors.length}개</strong><ul>${errors.map(e =>
+    `<li><button type="button" data-goto="${e.field}">${esc(e.msg)}</button></li>`).join('')}</ul>` : '';
+}
+
+/* 이벤트 */
+$('form').addEventListener('input', e => {
+  const el = e.target, d = el.dataset;
+  if (el.id === 'categorySearch') { searchCategories(); return; }
+  if (el.type === 'file' || ['colorInput', 'sizeInput', 'bulkStock'].includes(el.id)) return;
+  if ('auto' in d) { if (el.value) d.edited = '1'; else delete d.edited; }
+  if (d.combo) {
+    const c = combosOf(state)[d.i], key = comboKey(c.color, c.size);
+    state.combos[key] = { ...state.combos[key], [d.combo]: d.combo === 'usable' ? el.checked : toNumber(el.value) };
+  }
+  if (d.attr) {
+    const a = state.attributes[d.attr];
+    if (a.multi) a.values[d.value].selected = el.checked;
+    else a.values.forEach((v, n) => { v.selected = String(n) === el.value; });
+    limitChecks(d.attr);
+  }
+  if (d.measure) {
+    const size = state.sizes[d.i];
+    state.measures[size] = { ...state.measures[size], [d.measure]: toNumber(el.value) };
+  }
+  el.removeAttribute('aria-invalid');
+  // 상품명을 비우는 동안 바로 다시 채우면 고칠 수 없으므로 칸을 떠날 때 채운다.
+  if ('auto' in d && !el.value) { renderPreview(readForm()); return; }
+  update();
+});
+$('form').addEventListener('change', async e => {
+  const el = e.target;
+  if ('auto' in el.dataset) update();
+  if (el.id === 'categoryId' && categories.length) loadAttributes();
+  if ('keep' in el.dataset) saveDefaults();
+  if (el.type !== 'file' || !el.files.length) return;
+  const color = state.colors[el.dataset.photo];
+  const images = await readImages(el);
+  if (!images.length) return;
+  if (el.id === 'mainImage') state.mainImage = images[0];
+  else if (el.id === 'extraImages') state.extraImages = [...state.extraImages, ...images];
+  else { state.photos[color] = [...(state.photos[color] || []), ...images]; }
+  renderPhotos();
+  update();
+});
+$('form').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  if (e.isComposing) return;
+  e.preventDefault(); // 입력 중 Enter로 등록 창이 열리지 않게 한다.
+  if (e.target.id === 'colorInput') addOptions('colors');
+  if (e.target.id === 'sizeInput') addOptions('sizes');
+  if (e.target.id === 'bulkStock') $('fillStock').click();
+});
+$('form').addEventListener('click', e => {
+  const el = e.target.closest('button');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.add) { addOptions(d.add); $(d.add === 'colors' ? 'colorInput' : 'sizeInput').focus(); }
+  if (d.remove) { state[d.remove] = state[d.remove].filter((_, i) => i !== Number(d.i)); renderOptions(); }
+  if (d.unimage) {
+    const i = Number(d.i);
+    if (d.unimage === 'main') state.mainImage = null;
+    if (d.unimage === 'extra') state.extraImages = state.extraImages.filter((_, n) => n !== i);
+    if (d.unimage === 'photo') { const c = state.colors[d.color]; state.photos[c] = state.photos[c].filter((_, n) => n !== i); }
+    renderPhotos();
+    update();
+  }
+  if (d.category) {
+    $('categoryId').value = d.category;
+    $('categoryId').removeAttribute('aria-invalid');
+    $('categorySearch').value = '';
+    searchCategories();
+    saveDefaults();
+    update();
+    loadAttributes();
+  }
+  if (d.goto) { openSection(d.goto); $(d.goto)?.focus(); $(d.goto)?.scrollIntoView({ block: 'center' }); }
+  if (el.id === 'newProduct') location.reload();
+});
+$('restart').addEventListener('click', () => {
+  if (confirm('입력한 내용을 지우고 처음부터 다시 시작할까요?\n저장된 기본값(배송, 안내 글 등)은 그대로 남습니다.')) location.reload();
+});
+$('fillStock').addEventListener('click', () => {
+  const stock = toNumber($('bulkStock').value);
+  if (stock === null) return;
+  combosOf(state).forEach(c => { const key = comboKey(c.color, c.size); state.combos[key] = { ...state.combos[key], stock }; });
+  renderOptions();
+});
+let pending = null;
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  addOptions('colors'); // 추가 버튼을 누르지 않고 남겨 둔 글자도 반영한다.
+  addOptions('sizes');
+  update();
+  $('done').hidden = true;
+  const p = readForm(), errors = validate(p);
+  showErrors(errors);
+  if (errors.length) {
+    $('errors').focus();
+    if (p.connected && p.categoryName && p.categoryBlocked === null) loadAttributes(); // 불러오지 못했으면 다시 시도한다.
+    return;
+  }
+  pending = p;
+  const same = (store.history ?? []).some(h => h.name === p.name);
+  const combos = combosOf(p).filter(c => c.usable);
+  const photos = p.colors.reduce((n, c) => n + (p.photos[c] || []).length, 0);
+  $('summary').innerHTML = `${same ? '<p class="warn">같은 상품명으로 등록한 기록이 있습니다. 중복이 아닌지 확인해 주세요.</p>' : ''}
+    ${infoTable([['상품명', p.name], ['카테고리', p.categoryName || p.categoryId], ['판매 가격', `${won(finalPrice(p))}${p.discountType === 'NONE' ? '' : ` (정상가 ${won(p.salePrice)})`}`],
+      ['옵션', `${combos.length}개, 재고 합계 ${combos.reduce((n, c) => n + c.stock, 0).toLocaleString('ko-KR')}개`],
+      ['이미지', `대표 1장, 추가 ${p.extraImages.length}장, 상세설명 ${photos}장`], ['전시 상태', '전시 중지 (구매자에게 보이지 않음)']])}<br>`;
+  $('registerResult').textContent = '';
+  $('register').disabled = false;
+  $('payload').textContent = JSON.stringify(buildPayload(p, img => `[업로드 후 받을 주소] ${img.name}`), null, 2);
+  $('confirm').showModal();
+});
+$('cancel').addEventListener('click', () => $('confirm').close());
+// 기록을 남기고, 나중에 결과를 고칠 수 있게 그 기록을 돌려준다.
+async function record(result) {
+  const entry = { date: new Date().toLocaleString('ko-KR'), name: pending.name, result };
+  await save('history', [entry, ...(store.history ?? [])].slice(0, 100));
+  return entry;
+}
+function finish(html) {
+  $('confirm').close();
+  $('done').innerHTML = `<p style="margin:0 0 8px">${html}</p><button class="btn" type="button" id="newProduct">새 상품 입력</button>`;
+  $('done').hidden = false;
+  $('done').scrollIntoView({ block: 'center' });
+}
+const readFile = file => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
+// 등록하지 못한 이유도 등록 전 검사와 같은 상자에 보여 준다.
+function reject(errors) {
+  $('confirm').close();
+  showErrors(errors);
+  $('errors').scrollIntoView({ block: 'center' });
+  $('errors').focus();
+}
+// 실패하면 이유를 담은 오류를 던진다. 이미 올린 사진은 다시 올리지 않는다.
+async function uploadImages(p, say) {
+  const images = [p.mainImage, ...p.extraImages, ...p.colors.flatMap(c => p.photos[c] || [])];
+  for (const [i, img] of images.entries()) {
+    if (img.uploaded) continue;
+    say(`사진 올리는 중 (${i + 1}/${images.length})`);
+    const result = await window.pywebview.api.upload(await readFile(img.file));
+    if (!result.ok) throw Object.assign(new Error(`사진 ${img.name}: ${result.message}`), { field: img === p.mainImage ? 'mainImage' : '' });
+    img.uploaded = result.data;
+  }
+}
+let busy = false;
+$('confirm').addEventListener('cancel', e => { if (busy) e.preventDefault(); }); // 등록 중에는 Esc로 닫지 않는다.
+$('register').addEventListener('click', async () => {
+  if (busy) return;
+  if (!pending.connected) {
+    await record('모의 등록');
+    finish('<strong>모의 등록을 마쳤습니다.</strong> 네이버에는 아무것도 보내지 않았습니다.');
+    return;
+  }
+  const say = text => { $('registerResult').textContent = text; };
+  busy = $('register').disabled = $('cancel').disabled = true;
+  let entry = null, retry = true;
+  try {
+    await uploadImages(pending, say);
+    say('상품 등록 중…');
+    // 도중에 앱이 꺼져도 확인할 수 있게 먼저 기록한다.
+    entry = await record('요청함 · 스마트스토어센터에서 등록 여부 확인 필요');
+    const result = await window.pywebview.api.register(buildPayload(pending, img => img.uploaded));
+    if (result.ok) {
+      const no = result.data.smartstoreChannelProductNo ?? result.data.originProductNo;
+      entry.result = `등록됨 (전시 중지) · 상품번호 ${no}`;
+      finish(`<strong>네이버에 등록했습니다. 상품번호 ${esc(no)}</strong><br>전시 중지 상태라 구매자에게 보이지 않습니다. 스마트스토어센터의 상품 목록에서 확인해 주세요.`);
+    } else if (result.unknown) {
+      retry = false;
+      say(`${result.message}\n등록됐을 수도 있습니다. 다시 누르지 말고 스마트스토어센터의 상품 목록을 먼저 확인해 주세요.`);
+    } else {
+      entry.result = `실패 · ${result.message}`;
+      reject(result.errors.length ? result.errors.map(e => ({ field: naverField(e.name), msg: e.message })) : [{ field: '', msg: result.message }]);
+    }
+  } catch (error) {
+    retry = !entry; // 등록 요청을 보낸 뒤의 오류라면 결과를 알 수 없다.
+    if (entry) say('결과를 확인하지 못했습니다. 스마트스토어센터의 상품 목록에서 등록 여부를 먼저 확인해 주세요.');
+    else reject([{ field: error.field ?? '', msg: error.message }]);
+  }
+  if (entry) await save('history', store.history);
+  busy = $('cancel').disabled = false;
+  $('register').disabled = !retry;
+});
+
+/* 네이버 연결: 앱에서만 쓴다. 통신은 naver.py가 한다. */
+$('openConnect').addEventListener('click', async () => {
+  $('connectResult').textContent = '';
+  const id = await window.pywebview.api.connection();
+  $('connectSaved').textContent = id ? `저장된 애플리케이션 ID: ${id}. 칸을 비워 두면 저장된 값으로 확인합니다.` : '커머스API센터의 애플리케이션 정보를 입력해 주세요.';
+  $('connect').showModal();
+});
+$('connectClose').addEventListener('click', () => $('connect').close());
+$('connect').addEventListener('close', () => { $('clientId').value = $('clientSecret').value = ''; });
+$('connectForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('connectSubmit').disabled = true;
+  $('connectResult').textContent = '확인하는 중입니다…';
+  try {
+    const result = await window.pywebview.api.connect($('clientId').value, $('clientSecret').value);
+    $('connectResult').textContent = result.message;
+    if (result.ok) { $('clientId').value = $('clientSecret').value = ''; loadNaver(); }
+  } catch {
+    $('connectResult').textContent = '연결을 확인하지 못했습니다. 앱을 다시 열고 시도해 주세요.';
+  }
+  $('connectSubmit').disabled = false;
+});
+
+renderOptions();
+renderAttributes('네이버에 연결하면 카테고리에 맞는 속성을 고를 수 있습니다.');
+applyStore();
