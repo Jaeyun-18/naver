@@ -59,7 +59,9 @@
 
 ## 현재 구조
 
-- `index.html`: 입력 폼, 입력 검사(`validate`), 전송 내용 생성(`buildPayload`), 모의 등록. 외부 전송은 막혀 있다.
+- `index.html`: 입력 폼, 상품 페이지 미리보기, 모의 등록. 외부 전송은 막혀 있다.
+- `product.js`: 옵션 조합, 입력 검사(`validate`), 상세설명(`buildDetail`), 전송 내용 생성(`buildPayload`)
+- `product.test.js`: 위 계산의 테스트. `node --test`로 실행한다.
 - Python 앱은 아직 없다. 아래 기술로 만든다.
 
 ## 기술과 코드 규칙

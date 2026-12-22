@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 화면에서 외부로 나가는 요청을 모두 막는다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; form-action 'none'">
+<title>스마트스토어 상품 등록</title>
+<style>
+  :root { --ink:#1d2129; --sub:#5b6472; --line:#d9dde4; --bg:#f3f5f8; --accent:#234f8f; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:var(--bg); font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  header { padding:14px 24px; background:#fff; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; }
+  h1 { font-size:18px; margin:0; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:4px; background:#fff3d6; color:#6b4a00; }
+  .layout { display:grid; grid-template-columns:minmax(400px,520px) minmax(0,1fr); gap:20px; padding:20px 24px; align-items:start; }
+
+  /* 입력 폼 */
+  fieldset { border:1px solid var(--line); border-radius:8px; background:#fff; margin:0 0 14px; padding:16px; min-width:0; }
+  legend { font-weight:700; font-size:15px; float:left; width:100%; padding:0; margin-bottom:10px; }
+  legend + * { clear:both; }
+  .row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; clear:both; }
+  .f { display:block; margin-bottom:12px; }
+  .f > span { display:block; font-weight:600; margin-bottom:4px; }
+  .hint { color:var(--sub); font-size:12px; margin:4px 0 0; font-weight:400; }
+  input:not([type=checkbox]):not([type=file]), select, textarea { width:100%; min-height:38px; padding:7px 10px; border:1px solid #aab2bf; border-radius:6px; background:#fff; }
+  input[type=file] { width:100%; }
+  textarea { min-height:72px; resize:vertical; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  [aria-invalid=true] { border-color:var(--bad) !important; background:#fff5f4 !important; }
+  .btn { min-height:38px; padding:7px 14px; border:1px solid #aab2bf; border-radius:6px; background:#fff; cursor:pointer; white-space:nowrap; }
+  .btn:hover { background:var(--bg); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .btn.primary:hover { background:#1a3d70; }
+  .add { display:flex; gap:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0; }
+  .chip { display:inline-flex; align-items:center; background:#e6edf7; border-radius:6px; padding-left:10px; }
+  .chip button { border:0; background:none; cursor:pointer; width:30px; height:30px; }
+  .scroll { overflow-x:auto; }
+  .grid { width:100%; border-collapse:collapse; margin-bottom:8px; }
+  .grid th, .grid td { padding:4px; text-align:left; border-bottom:1px solid var(--line); }
+  .grid th { white-space:nowrap; }
+  .grid input:not([type=checkbox]) { min-width:64px; min-height:34px; }
+  .grid input[type=checkbox] { width:20px; height:20px; }
+  .thumbs { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .thumbs span { position:relative; }
+  .thumbs img { width:64px; height:64px; object-fit:cover; border-radius:4px; display:block; }
+  .thumbs button { position:absolute; right:0; top:0; width:24px; height:24px; padding:0; border:0; border-radius:4px; background:#1d2129cc; color:#fff; cursor:pointer; }
+  #errors { color:var(--bad); background:#fff; border:1px solid var(--bad); border-radius:8px; padding:12px 16px; margin-bottom:12px; }
+  #errors ul { margin:6px 0 0; padding-left:18px; }
+  #errors button { border:0; background:none; color:inherit; padding:2px 0; text-align:left; text-decoration:underline; cursor:pointer; }
+  #done { background:#e9f5ec; border:1px solid #6da97c; border-radius:8px; padding:12px 16px; margin-bottom:12px; }
+  .submit { width:100%; min-height:48px; font-size:16px; }
+  #history { margin-top:14px; }
+  [hidden] { display:none !important; }
+
+  /* 상품 페이지 미리보기: 이미지 → 상품명 → 가격 → 배송비 → 옵션 → 속성 → 상세설명 */
+  .preview { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; background:#fff; border:1px solid var(--line); border-radius:8px; container-type:inline-size; }
+  .preview-title { padding:10px 20px; border-bottom:1px solid var(--line); color:var(--sub); font-size:12px; }
+  .page { max-width:900px; margin:0 auto; padding:24px 20px 60px; }
+  .top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; }
+  @container (max-width:600px) { .top { grid-template-columns:minmax(0,1fr); } }
+  .big { width:100%; aspect-ratio:1; object-fit:cover; display:grid; place-items:center; background:#eef0f3; color:var(--sub); }
+  .shots { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .shots button { padding:0; border:2px solid transparent; background:none; cursor:pointer; }
+  .shots button[aria-pressed=true] { border-color:var(--ink); }
+  .shots img { width:56px; height:56px; object-fit:cover; display:block; }
+  .p-name { font-size:21px; line-height:1.4; margin:0 0 14px; font-weight:500; overflow-wrap:anywhere; }
+  .p-before { color:var(--sub); text-decoration:line-through; }
+  .p-price { font-size:26px; font-weight:700; margin:0; }
+  .p-rate { color:#d0312d; margin-right:8px; }
+  .p-block { border-top:1px solid var(--line); margin-top:16px; padding-top:16px; }
+  .p-block p { margin:0 0 4px; }
+  .p-block select { margin-bottom:8px; }
+  .page h3 { font-size:16px; margin:40px 0 10px; }
+  .info { width:100%; border-collapse:collapse; table-layout:fixed; border-top:1px solid var(--ink); }
+  .info th, .info td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; font-weight:400; overflow-wrap:anywhere; white-space:pre-line; }
+  .info th { width:30%; background:#f8f9fb; color:var(--sub); }
+  .detail { padding:24px 0; overflow-x:auto; font-size:15px; }
+
+  dialog { width:min(680px,calc(100vw - 32px)); border:0; border-radius:10px; padding:22px; }
+  dialog::backdrop { background:#0008; }
+  dialog h2 { margin:0 0 12px; font-size:18px; }
+  dialog pre { max-height:40vh; overflow:auto; background:var(--bg); padding:12px; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.5 Consolas,monospace; }
+  .warn { color:#6b4a00; background:#fff3d6; padding:8px 12px; border-radius:6px; }
+  .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  @media (max-width:900px) { .layout { grid-template-columns:minmax(0,1fr); padding:12px; } .preview { position:static; max-height:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>스마트스토어 상품 등록</h1>
+  <span class="badge">모의 등록: 네이버로 보내지 않습니다</span>
+</header>
+
+<div class="layout">
+<form id="form" novalidate autocomplete="off">
+  <fieldset>
+    <legend>상품 이미지</legend>
+    <label class="f"><span>대표 이미지 (필수)</span><input type="file" id="mainImage" accept=".jpg,.jpeg,.png,.gif,.bmp">
+      <p class="hint">1000×1000픽셀을 권장합니다. JPG, PNG, GIF, BMP</p></label>
+    <div class="thumbs" id="mainThumb"></div>
+    <label class="f"><span>추가 이미지 (최대 9장)</span><input type="file" id="extraImages" accept=".jpg,.jpeg,.png,.gif,.bmp" multiple></label>
+    <div class="thumbs" id="extraThumb"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>기본 정보</legend>
+    <div class="row">
+      <label class="f"><span>브랜드</span><input id="brand" data-keep></label>
+      <label class="f"><span>품번</span><input id="styleNo"></label>
+    </div>
+    <label class="f"><span>상품 설명 (필수)</span><input id="title" placeholder="예: 울 라운드 니트"></label>
+    <label class="f"><span>상품명 (필수)</span><input id="name" data-auto>
+      <p class="hint">브랜드 + 상품 설명 + 품번으로 자동 입력됩니다. 고칠 수 있고, 비우면 다시 자동으로 채워집니다.</p></label>
+    <label class="f"><span>카테고리 번호 (필수)</span><input id="categoryId" inputmode="numeric" data-keep>
+      <p class="hint">카테고리 검색은 네이버 연결 단계에서 추가합니다.</p></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>가격</legend>
+    <label class="f"><span>정상가 (필수)</span><input id="salePrice" type="number" min="10" step="10"></label>
+    <div class="row">
+      <label class="f"><span>할인</span><select id="discountType">
+        <option value="NONE">할인 없음</option><option value="PERCENT">할인율 (%)</option><option value="WON">할인 금액 (원)</option></select></label>
+      <label class="f" id="discountBox"><span>할인 값 (필수)</span><input id="discountValue" type="number" min="1"></label>
+    </div>
+    <p class="hint" id="priceResult"></p>
+  </fieldset>
+
+  <fieldset>
+    <legend>배송</legend>
+    <div class="row">
+      <label class="f"><span>택배사</span><select id="deliveryCompany" data-keep>
+        <option value="CJGLS">CJ대한통운</option><option value="HANJIN">한진택배</option><option value="HYUNDAI">롯데택배</option>
+        <option value="KGB">로젠택배</option><option value="EPOST">우체국택배</option></select></label>
+      <label class="f"><span>배송비 종류</span><select id="deliveryFeeType" data-keep>
+        <option value="CONDITIONAL_FREE">조건부 무료</option><option value="FREE">무료</option><option value="PAID">유료</option></select></label>
+      <label class="f" id="baseFeeBox"><span>배송비 (필수)</span><input id="baseFee" type="number" min="0" data-keep></label>
+      <label class="f" id="freeOverBox"><span>얼마 이상 무료 (필수)</span><input id="freeOver" type="number" min="0" data-keep></label>
+      <label class="f"><span>반품 배송비 (필수)</span><input id="returnFee" type="number" min="0" data-keep></label>
+      <label class="f"><span>교환 배송비 (필수)</span><input id="exchangeFee" type="number" min="0" data-keep></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>색상·사이즈 옵션</legend>
+    <label class="f" for="colorInput"><span>색상</span></label>
+    <div class="add"><input id="colorInput" placeholder="예: CH(차콜), BK(블랙)"><button class="btn" type="button" data-add="colors">색상 추가</button></div>
+    <div class="chips" id="colorsChips"></div>
+    <label class="f" for="sizeInput" style="margin-top:14px"><span>사이즈</span></label>
+    <div class="add"><input id="sizeInput" placeholder="예: 55, 66, 77"><button class="btn" type="button" data-add="sizes">사이즈 추가</button></div>
+    <div class="chips" id="sizesChips"></div>
+    <p class="hint">쉼표로 여러 개를 한 번에 넣을 수 있습니다.</p>
+    <div id="comboBox" hidden>
+      <div class="add" style="margin:14px 0 8px"><input id="bulkStock" type="number" min="0" aria-label="한 번에 채울 재고" placeholder="재고 수량"><button class="btn" type="button" id="fillStock">모든 재고 채우기</button></div>
+      <div class="scroll" id="comboTable"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>상세설명</legend>
+    <div id="measureBox" hidden>
+      <strong>사이즈별 실측 (cm)</strong>
+      <div class="scroll" id="measureTable"></div>
+      <p class="hint" style="margin-bottom:12px">해당 없는 항목은 모든 사이즈에서 비우면 표에서 빠집니다.</p>
+    </div>
+    <label class="f"><span>소재와 혼용률 (필수)</span><textarea id="material" placeholder="예: 울 50%, 나일론 50%"></textarea></label>
+    <label class="f"><span>측정 오차와 색상 차이 안내 (필수)</span><textarea id="sizeNote" data-keep>측정 방법에 따라 1~3cm의 오차가 있을 수 있습니다.
+화면에 따라 실제 색상과 다르게 보일 수 있습니다.</textarea></label>
+    <div id="photoBox"></div>
+    <label class="f"><span>배송 안내 (필수)</span><textarea id="deliveryNote" data-keep></textarea></label>
+    <label class="f"><span>교환·환불 안내 (필수)</span><textarea id="returnNote" data-keep></textarea></label>
+    <label class="f"><span>문의 안내 (필수)</span><textarea id="inquiryNote" data-keep></textarea>
+      <p class="hint">안내 글은 저장되어 다음 상품에도 채워집니다.</p></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>의류 상품정보제공고시</legend>
+    <p class="hint" style="margin-bottom:10px">소재는 위에 입력한 내용을 씁니다. 색상과 치수는 옵션에서 자동으로 채워지고 고칠 수 있습니다.</p>
+    <div class="row">
+      <label class="f"><span>색상 (필수)</span><input id="noticeColor" data-auto></label>
+      <label class="f"><span>치수 (필수)</span><input id="noticeSize" data-auto></label>
+      <label class="f"><span>제조사 (필수)</span><input id="manufacturer" data-keep></label>
+      <label class="f"><span>제조연월 (필수)</span><input id="packDate" type="month"></label>
+    </div>
+    <label class="f"><span>세탁·취급 주의사항 (필수)</span><textarea id="caution"></textarea></label>
+    <label class="f"><span>품질보증기준 (필수)</span><textarea id="warranty" data-keep>소비자분쟁해결기준(공정거래위원회 고시) 및 관계법령에 따릅니다.</textarea></label>
+    <label class="f"><span>A/S 책임자와 전화번호 (필수)</span><input id="director" data-keep></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>원산지와 A/S</legend>
+    <div class="row">
+      <label class="f"><span>원산지</span><select id="originCode" data-keep>
+        <option value="00">국산</option><option value="02">수입산</option><option value="04">직접 입력</option></select></label>
+      <label class="f" id="originBox"><span id="originLabel"></span><input id="originText" data-keep></label>
+    </div>
+    <label class="f"><span>A/S 전화번호 (필수)</span><input id="asPhone" type="tel" data-keep></label>
+    <label class="f"><span>A/S 안내 (필수)</span><textarea id="asGuide" data-keep></textarea></label>
+  </fieldset>
+
+  <div id="errors" role="alert" tabindex="-1" hidden></div>
+  <div id="done" role="status" hidden></div>
+  <button class="btn primary submit">등록 내용 확인</button>
+  <details id="history"><summary>등록 기록</summary><div id="historyList"></div></details>
+</form>
+
+<section class="preview" aria-label="상품 페이지 미리보기">
+  <div class="preview-title">상품 페이지 미리보기 · 구매 버튼, 리뷰, 추천 상품은 네이버가 따로 표시합니다</div>
+  <div class="page" id="page"></div>
+</section>
+</div>
+
+<dialog id="confirm" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">보낼 내용을 확인해 주세요</h2>
+  <div id="summary"></div>
+  <details><summary>네이버로 보낼 형식 보기</summary><pre id="payload"></pre></details>
+  <div class="actions">
+    <button class="btn" type="button" id="cancel">돌아가서 고치기</button>
+    <button class="btn primary" type="button" id="register">모의 등록</button>
+  </div>
+</dialog>
+
+<script src="product.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null) };
+const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType', 'deliveryCompany', 'deliveryFeeType', 'material', 'sizeNote',
+  'deliveryNote', 'returnNote', 'inquiryNote', 'noticeColor', 'noticeSize', 'manufacturer', 'packDate', 'caution', 'warranty', 'director',
+  'originCode', 'originText', 'asPhone', 'asGuide'];
+const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee'];
+const COMPANY = () => $('deliveryCompany').selectedOptions[0].text;
+const toNumber = v => v === '' ? null : Number(v);
+
+/* 저장: 기본값과 등록 기록 */
+function load(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+}
+const keepFields = document.querySelectorAll('[data-keep]');
+const saved = load('defaults', {});
+keepFields.forEach(el => { if (saved[el.id] != null) el.value = saved[el.id]; });
+
+/* 입력 읽기 */
+function readForm() {
+  const p = { ...state };
+  TEXTS.forEach(id => { p[id] = $(id).value.trim(); });
+  NUMBERS.forEach(id => { p[id] = toNumber($(id).value); });
+  return p;
+}
+// 사용자가 직접 고치지 않은 칸만 자동으로 채운다.
+function autofill() {
+  const values = {
+    name: suggestName({ brand: $('brand').value.trim(), title: $('title').value.trim(), styleNo: $('styleNo').value.trim() }),
+    noticeColor: state.colors.join(', '), noticeSize: state.sizes.join(', '),
+  };
+  for (const [id, value] of Object.entries(values)) if (!$(id).dataset.edited) $(id).value = value;
+}
+
+/* 옵션, 실측, 색상별 사진 */
+function addOptions(kind) {
+  const input = $(kind === 'colors' ? 'colorInput' : 'sizeInput');
+  const values = input.value.split(',').map(v => v.trim()).filter(Boolean);
+  input.value = '';
+  if (!values.length) return;
+  $('colorInput').removeAttribute('aria-invalid');
+  state[kind] = [...new Set([...state[kind], ...values])];
+  renderOptions();
+}
+function renderOptions() {
+  for (const kind of ['colors', 'sizes']) {
+    $(kind + 'Chips').innerHTML = state[kind].map((v, i) =>
+      `<span class="chip">${esc(v)}<button type="button" data-remove="${kind}" data-i="${i}" aria-label="${esc(v)} 삭제">✕</button></span>`).join('');
+  }
+  const combos = combosOf(state);
+  $('comboBox').hidden = !combos.length;
+  $('comboTable').innerHTML = `<table class="grid"><tr><th>옵션</th><th>재고</th><th>추가 금액</th><th>판매</th></tr>${combos.map((c, i) => {
+    const label = esc([c.color, c.size].filter(Boolean).join(' / '));
+    return `<tr><td>${label}</td>
+      <td><input type="number" min="0" id="combo-${i}-stock" data-combo="stock" data-i="${i}" value="${c.stock ?? ''}" aria-label="${label} 재고"></td>
+      <td><input type="number" step="10" id="combo-${i}-price" data-combo="price" data-i="${i}" value="${c.price ?? ''}" aria-label="${label} 추가 금액"></td>
+      <td><input type="checkbox" id="combo-${i}-usable" data-combo="usable" data-i="${i}" ${c.usable ? 'checked' : ''} aria-label="${label} 판매"></td></tr>`;
+  }).join('')}</table>`;
+
+  $('measureBox').hidden = !state.sizes.length;
+  $('measureTable').innerHTML = `<table class="grid"><tr><th>사이즈</th>${MEASURES.map(m => `<th>${m[1]}</th>`).join('')}</tr>${state.sizes.map((s, i) =>
+    `<tr><td>${esc(s)}</td>${MEASURES.map(([k, label]) =>
+      `<td><input type="number" min="0" step="0.1" id="measure-${i}-${k}" data-measure="${k}" data-i="${i}" value="${state.measures[s]?.[k] ?? ''}" aria-label="${esc(s)} ${label}"></td>`).join('')}</tr>`).join('')}</table>`;
+  renderPhotos();
+  update();
+}
+const thumb = (img, attrs) => `<span><img src="${img.url}" alt="${esc(img.name)}"><button type="button" ${attrs} aria-label="${esc(img.name)} 삭제">✕</button></span>`;
+function renderPhotos() {
+  $('mainThumb').innerHTML = state.mainImage ? thumb(state.mainImage, 'data-unimage="main"') : '';
+  $('extraThumb').innerHTML = state.extraImages.map((img, i) => thumb(img, `data-unimage="extra" data-i="${i}"`)).join('');
+  $('photoBox').innerHTML = state.colors.map((c, ci) => `<label class="f"><span>${esc(c)} 사진</span>
+    <input type="file" accept=".jpg,.jpeg,.png,.gif,.bmp" multiple data-photo="${ci}"></label>
+    <div class="thumbs" style="margin-bottom:12px">${(state.photos[c] || []).map((img, i) => thumb(img, `data-unimage="photo" data-color="${ci}" data-i="${i}"`)).join('')}</div>`).join('');
+}
+function readImages(input) {
+  const all = [...input.files];
+  const ok = all.filter(f => /\.(jpe?g|png|gif|bmp)$/i.test(f.name));
+  input.value = '';
+  if (ok.length < all.length) showErrors([{ field: input.id, msg: 'JPG, PNG, GIF, BMP 이미지만 넣을 수 있습니다.' }]);
+  return ok.map(f => ({ name: f.name, file: f, url: URL.createObjectURL(f) }));
+}
+
+/* 상품 페이지 미리보기 */
+let shot = 0;
+function sizeOptions(p, color) {
+  return combosOf(p).filter(c => c.color === color && c.usable).map(c =>
+    `<option ${c.stock === 0 ? 'disabled' : ''}>${esc(c.size)}${priceTag(c.price)}${c.stock === 0 ? ' (품절)' : ''}</option>`).join('');
+}
+const priceTag = n => n ? ` (${n > 0 ? '+' : ''}${won(n)})` : '';
+function optionSelects(p) {
+  const combos = combosOf(p).filter(c => c.usable);
+  if (!combos.length) return '<p class="hint">색상과 사이즈를 추가하면 여기에 표시됩니다.</p>';
+  if (!p.colors.length) return `<select aria-label="사이즈 옵션"><option>사이즈</option>${sizeOptions(p, null)}</select>`;
+  const colors = p.colors.filter(c => combos.some(x => x.color === c));
+  const list = colors.map(c => {
+    const only = p.sizes.length ? null : combos.find(x => x.color === c);
+    return `<option value="${esc(c)}" ${only?.stock === 0 ? 'disabled' : ''}>${esc(c)}${only ? priceTag(only.price) + (only.stock === 0 ? ' (품절)' : '') : ''}</option>`;
+  }).join('');
+  return `<select id="pColor" aria-label="색상 옵션"><option value="">색상</option>${list}</select>` +
+    (p.sizes.length ? '<select id="pSize" aria-label="사이즈 옵션" disabled><option>사이즈</option></select>' : '');
+}
+const infoTable = rows => `<table class="info">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v || '-')}</td></tr>`).join('')}</table>`;
+
+function renderPreview(p) {
+  const images = [p.mainImage, ...p.extraImages].filter(Boolean);
+  shot = Math.min(shot, Math.max(images.length - 1, 0));
+  const price = finalPrice(p);
+  const discounted = p.discountType !== 'NONE' && p.salePrice && p.discountValue > 0 && price > 0;
+  const rate = p.discountType === 'PERCENT' ? p.discountValue : Math.floor((p.salePrice - price) / p.salePrice * 100);
+  const fee = { FREE: '무료배송', PAID: won(p.baseFee ?? 0), CONDITIONAL_FREE: `${won(p.baseFee ?? 0)} (${won(p.freeOver ?? 0)} 이상 구매 시 무료)` }[p.deliveryFeeType];
+  const origin = p.originCode === '00' ? '국산' : p.originCode === '02' ? `수입산${p.originText ? ` (${p.originText})` : ''}` : p.originText;
+
+  $('page').innerHTML = `
+    <div class="top">
+      <div>
+        ${images.length ? `<img class="big" src="${images[shot].url}" alt="상품 이미지">` : '<div class="big">대표 이미지</div>'}
+        <div class="shots">${images.length > 1 ? images.map((img, i) => `<button type="button" data-shot="${i}" aria-pressed="${i === shot}" aria-label="${i + 1}번째 이미지"><img src="${img.url}" alt=""></button>`).join('') : ''}</div>
+      </div>
+      <div>
+        <h2 class="p-name">${esc(p.name) || '상품명'}</h2>
+        ${discounted ? `<span class="p-before">${won(p.salePrice)}</span>` : ''}
+        <p class="p-price">${discounted ? `<span class="p-rate">${rate}%</span>${won(price)}` : won(p.salePrice ?? 0)}</p>
+        <div class="p-block"><p>택배배송 · ${esc(COMPANY())}</p><p>배송비 ${fee}</p></div>
+        <div class="p-block">${optionSelects(p)}</div>
+      </div>
+    </div>
+    <h3>상품정보</h3>
+    ${infoTable([['상품상태', '신상품'], ['브랜드', p.brand], ['품번', p.styleNo], ['제조사', p.manufacturer], ['원산지', origin],
+      ['사용대상, 핏, 주요소재, 소매기장', '네이버 연결 후 선택']])}
+    <h3>상세정보</h3>
+    <div class="detail">${buildDetail(p, img => img.url)}</div>
+    <h3>상품정보 제공고시</h3>
+    ${infoTable([['제품 소재', p.material], ['색상', p.noticeColor], ['치수', p.noticeSize], ['제조자(사)', p.manufacturer],
+      ['세탁방법 및 취급시 주의사항', p.caution], ['제조연월', p.packDate], ['품질보증기준', p.warranty], ['A/S 책임자와 전화번호', p.director]])}
+    <h3>A/S 안내</h3>
+    ${infoTable([['전화번호', p.asPhone], ['안내', p.asGuide]])}
+    <h3>반품·교환</h3>
+    ${infoTable([['반품 배송비', won(p.returnFee ?? 0)], ['교환 배송비', won(p.exchangeFee ?? 0)]])}`;
+}
+
+function update() {
+  autofill();
+  const p = readForm();
+  $('discountBox').hidden = p.discountType === 'NONE';
+  $('baseFeeBox').hidden = p.deliveryFeeType === 'FREE';
+  $('freeOverBox').hidden = p.deliveryFeeType !== 'CONDITIONAL_FREE';
+  $('originBox').hidden = p.originCode === '00';
+  $('originLabel').textContent = p.originCode === '02' ? '수입사 (필수)' : '원산지 내용 (필수)';
+  const price = finalPrice(p);
+  $('priceResult').textContent = p.discountType !== 'NONE' && p.salePrice && p.discountValue > 0 && price > 0 ? `할인된 가격: ${won(price)}` : '';
+  renderPreview(p);
+}
+
+/* 오류 표시 */
+function showErrors(errors) {
+  document.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+  errors.forEach(e => $(e.field)?.setAttribute('aria-invalid', 'true'));
+  $('errors').hidden = !errors.length;
+  $('errors').innerHTML = errors.length ? `<strong>고칠 항목 ${errors.length}개</strong><ul>${errors.map(e =>
+    `<li><button type="button" data-goto="${e.field}">${esc(e.msg)}</button></li>`).join('')}</ul>` : '';
+}
+
+/* 등록 기록 */
+function renderHistory() {
+  const list = load('history', []);
+  $('historyList').innerHTML = list.length ? `<table class="grid"><tr><th>날짜</th><th>상품명</th><th>결과</th></tr>${list.map(h =>
+    `<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td><td>${esc(h.result)}</td></tr>`).join('')}</table>` : '<p class="hint">아직 기록이 없습니다.</p>';
+}
+
+/* 이벤트 */
+$('form').addEventListener('input', e => {
+  const el = e.target, d = el.dataset;
+  if (el.type === 'file' || ['colorInput', 'sizeInput', 'bulkStock'].includes(el.id)) return;
+  if ('auto' in d) { if (el.value) d.edited = '1'; else delete d.edited; }
+  if (d.combo) {
+    const c = combosOf(state)[d.i], key = comboKey(c.color, c.size);
+    state.combos[key] = { ...state.combos[key], [d.combo]: d.combo === 'usable' ? el.checked : toNumber(el.value) };
+  }
+  if (d.measure) {
+    const size = state.sizes[d.i];
+    state.measures[size] = { ...state.measures[size], [d.measure]: toNumber(el.value) };
+  }
+  if ('keep' in d) save('defaults', Object.fromEntries([...keepFields].map(k => [k.id, k.value])));
+  el.removeAttribute('aria-invalid');
+  // 상품명을 비우는 동안 바로 다시 채우면 고칠 수 없으므로 칸을 떠날 때 채운다.
+  if ('auto' in d && !el.value) { renderPreview(readForm()); return; }
+  update();
+});
+$('form').addEventListener('change', e => {
+  const el = e.target;
+  if ('auto' in el.dataset) update();
+  if (el.type !== 'file' || !el.files.length) return;
+  const images = readImages(el);
+  if (!images.length) return;
+  if (el.id === 'mainImage') state.mainImage = images[0];
+  else if (el.id === 'extraImages') state.extraImages = [...state.extraImages, ...images];
+  else { const color = state.colors[el.dataset.photo]; state.photos[color] = [...(state.photos[color] || []), ...images]; }
+  renderPhotos();
+  update();
+});
+$('form').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  if (e.isComposing) return;
+  e.preventDefault(); // 입력 중 Enter로 등록 창이 열리지 않게 한다.
+  if (e.target.id === 'colorInput') addOptions('colors');
+  if (e.target.id === 'sizeInput') addOptions('sizes');
+  if (e.target.id === 'bulkStock') $('fillStock').click();
+});
+$('form').addEventListener('click', e => {
+  const el = e.target.closest('button');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.add) { addOptions(d.add); $(d.add === 'colors' ? 'colorInput' : 'sizeInput').focus(); }
+  if (d.remove) { state[d.remove] = state[d.remove].filter((_, i) => i !== Number(d.i)); renderOptions(); }
+  if (d.unimage) {
+    const i = Number(d.i);
+    if (d.unimage === 'main') state.mainImage = null;
+    if (d.unimage === 'extra') state.extraImages = state.extraImages.filter((_, n) => n !== i);
+    if (d.unimage === 'photo') { const c = state.colors[d.color]; state.photos[c] = state.photos[c].filter((_, n) => n !== i); }
+    renderPhotos();
+    update();
+  }
+  if (d.goto) { $(d.goto)?.focus(); $(d.goto)?.scrollIntoView({ block: 'center' }); }
+  if (el.id === 'newProduct') location.reload();
+});
+$('fillStock').addEventListener('click', () => {
+  const stock = toNumber($('bulkStock').value);
+  if (stock === null) return;
+  combosOf(state).forEach(c => { const key = comboKey(c.color, c.size); state.combos[key] = { ...state.combos[key], stock }; });
+  renderOptions();
+});
+$('page').addEventListener('click', e => {
+  const el = e.target.closest('[data-shot]');
+  if (el) { shot = Number(el.dataset.shot); renderPreview(readForm()); }
+});
+$('page').addEventListener('change', e => {
+  if (e.target.id !== 'pColor' || !$('pSize')) return;
+  $('pSize').disabled = !e.target.value;
+  $('pSize').innerHTML = '<option>사이즈</option>' + (e.target.value ? sizeOptions(readForm(), e.target.value) : '');
+});
+
+let pending = null;
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  addOptions('colors'); // 추가 버튼을 누르지 않고 남겨 둔 글자도 반영한다.
+  addOptions('sizes');
+  update();
+  $('done').hidden = true;
+  const p = readForm(), errors = validate(p);
+  showErrors(errors);
+  if (errors.length) { $('errors').focus(); return; }
+  pending = p;
+  const same = load('history', []).some(h => h.name === p.name);
+  const combos = combosOf(p).filter(c => c.usable);
+  const photos = p.colors.reduce((n, c) => n + (p.photos[c] || []).length, 0);
+  $('summary').innerHTML = `${same ? '<p class="warn">같은 상품명으로 등록한 기록이 있습니다. 중복이 아닌지 확인해 주세요.</p>' : ''}
+    ${infoTable([['상품명', p.name], ['판매 가격', `${won(finalPrice(p))}${p.discountType === 'NONE' ? '' : ` (정상가 ${won(p.salePrice)})`}`],
+      ['옵션', `${combos.length}개, 재고 합계 ${combos.reduce((n, c) => n + c.stock, 0).toLocaleString('ko-KR')}개`],
+      ['이미지', `대표 1장, 추가 ${p.extraImages.length}장, 상세설명 ${photos}장`], ['전시 상태', '전시 중지']])}<br>`;
+  $('payload').textContent = JSON.stringify(buildPayload(p, img => `[업로드 후 받을 주소] ${img.name}`), null, 2);
+  $('confirm').showModal();
+});
+$('cancel').addEventListener('click', () => $('confirm').close());
+$('register').addEventListener('click', () => {
+  const entry = { date: new Date().toLocaleString('ko-KR'), name: pending.name, result: '모의 등록' };
+  const ok = save('history', [entry, ...load('history', [])].slice(0, 100));
+  $('confirm').close();
+  $('done').innerHTML = `<p style="margin:0 0 8px"><strong>모의 등록을 마쳤습니다.</strong> 네이버에는 아무것도 보내지 않았습니다.${ok ? '' : ' 기록은 저장하지 못했습니다.'}</p>
+    <button class="btn" type="button" id="newProduct">새 상품 입력</button>`;
+  $('done').hidden = false;
+  renderHistory();
+});
+
+renderOptions();
+renderHistory();
+</script>
+</body>
+</html>
