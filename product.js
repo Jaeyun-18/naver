@@ -33,18 +33,38 @@ function finalPrice(p) {
 // 모든 사이즈에서 비어 있는 실측 항목은 표에서 뺀다. (예: 민소매의 팔길이)
 const usedMeasures = p => MEASURES.filter(([k]) => p.sizes.some(s => p.measures[s]?.[k] != null));
 
+// 네이버가 정한 옵션 추가 금액 범위. 판매가(할인 전) 기준이다.
+function optionPriceRange(salePrice) {
+  const max = salePrice < 10000 ? salePrice : salePrice / 2;
+  return [salePrice < 2000 ? 0 : -salePrice / 2, max];
+}
+
+// 네이버가 거절할 조건을 등록 전에 모두 걸러 낸다. 새로운 거절 사유를 만나면 여기에 추가한다.
 function validate(p) {
   const errors = [];
   const need = (ok, field, msg) => { if (!ok) errors.push({ field, msg }); };
   const required = (field, label) => need(p[field] !== '' && p[field] != null, field, `${label} 입력이 필요합니다.`);
-  const amount = (field, label) => need(isInt(p[field]) && p[field] >= 0, field, `${label}: 0원 이상의 숫자를 입력해 주세요.`);
+  const amount = (field, label, min, max) => need(isInt(p[field]) && p[field] >= min && p[field] <= max && p[field] % 10 === 0,
+    field, `${label}: ${won(min)}~${won(max)} 사이에서 10원 단위로 입력해 주세요.`);
+  const plain = (value, field, label) => need(!/[\\*?"<>]/.test(value), field, `${label}: \\ * ? " < > 문자는 쓸 수 없습니다.`);
   const maxLen = (field, label, n) => need((p[field] || '').length <= n, field, `${label}: ${n}자까지 입력할 수 있습니다.`);
 
   need(p.mainImage, 'mainImage', '대표 이미지를 선택해 주세요.');
   need(p.extraImages.length <= 9, 'extraImages', '추가 이미지는 9장까지 넣을 수 있습니다.');
   required('title', '상품 설명');
   required('name', '상품명');
-  need(/^\d+$/.test(p.categoryId), 'categoryId', '카테고리 번호를 숫자로 입력해 주세요.');
+  maxLen('name', '상품명', 100);
+  plain(p.name, 'name', '상품명');
+  need(/^\d+$/.test(p.categoryId), 'categoryId', '카테고리를 선택해 주세요.');
+  if (p.connected) {
+    need(!/^\d+$/.test(p.categoryId) || p.categoryName, 'categoryId', '네이버에 없는 카테고리 번호입니다. 검색해서 선택해 주세요.');
+    if (p.categoryName) {
+      need(p.categoryBlocked !== null, 'categoryId', '카테고리 정보를 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.');
+      need(!p.categoryBlocked, 'categoryId', `이 카테고리는 ${p.categoryBlocked} 정보가 필요해 앱에서 등록할 수 없습니다. 패션의류에서 골라 주세요.`);
+    }
+    required('releaseAddress', '출고지');
+    required('refundAddress', '반품·교환지');
+  }
 
   const priceOk = isInt(p.salePrice) && p.salePrice >= 10 && p.salePrice <= 999999990 && p.salePrice % 10 === 0;
   need(priceOk, 'salePrice', '정상가를 10원 단위로 입력해 주세요.');
@@ -53,28 +73,40 @@ function validate(p) {
     discountOk = isInt(p.discountValue) && p.discountValue >= 1 && p.discountValue <= 99;
     need(discountOk, 'discountValue', '할인율은 1~99 사이의 정수로 입력해 주세요.');
   } else if (p.discountType === 'WON') {
-    discountOk = isInt(p.discountValue) && p.discountValue >= 1 && p.discountValue <= 10000000 && !(p.discountValue >= p.salePrice);
-    need(discountOk, 'discountValue', '할인 금액은 1원 이상, 정상가보다 작게 입력해 주세요.');
+    discountOk = isInt(p.discountValue) && p.discountValue >= 1 && p.discountValue <= 10000000 && p.discountValue % 10 === 0 && !(p.discountValue >= p.salePrice);
+    need(discountOk, 'discountValue', '할인 금액은 10원 단위로, 정상가보다 작게 입력해 주세요.');
   }
 
   if (p.deliveryFeeType !== 'FREE') {
-    need(isInt(p.baseFee) && p.baseFee > 0 && p.baseFee <= 100000, 'baseFee', '배송비를 1~100,000원으로 입력해 주세요.');
+    amount('baseFee', '배송비', 10, 100000);
   }
   if (p.deliveryFeeType === 'CONDITIONAL_FREE') {
-    need(isInt(p.freeOver) && p.freeOver > 0, 'freeOver', '무료배송 기준 금액을 입력해 주세요.');
+    amount('freeOver', '무료배송 기준 금액(배송비 이상)', Math.max(p.baseFee || 0, 10), 999999990);
   }
-  amount('returnFee', '반품 배송비');
-  amount('exchangeFee', '교환 배송비');
+  amount('returnFee', '반품 배송비', 0, 1000000);
+  amount('exchangeFee', '교환 배송비', 0, 1000000);
 
   const combos = combosOf(p);
   need(combos.length, 'colorInput', '색상이나 사이즈를 하나 이상 추가해 주세요.');
-  need(!combos.length || combos.some(c => c.usable), 'combo-0-usable', '판매할 옵션을 하나 이상 선택해 주세요.');
+  for (const [list, field, label] of [[p.colors, 'colorInput', '색상'], [p.sizes, 'sizeInput', '사이즈']]) {
+    list.forEach(v => {
+      need(v.length <= 25, field, `${label} "${v}": 25자까지 쓸 수 있습니다.`);
+      plain(v, field, `${label} "${v}"`);
+    });
+  }
+  need(!combos.length || combos.some(c => c.usable && c.price === 0 && c.stock >= 1), 'combo-0-price',
+    '추가 금액이 0원이고 재고가 1개 이상인 판매 옵션이 하나는 있어야 합니다.');
+  const [low, high] = priceOk ? optionPriceRange(p.salePrice) : [];
   combos.forEach((c, i) => {
-    if (!c.usable) return;
     const label = [c.color, c.size].filter(Boolean).join(' / ');
-    need(isInt(c.stock) && c.stock >= 0 && c.stock <= 99999999, `combo-${i}-stock`, `${label}: 재고를 입력해 주세요.`);
-    need(isInt(c.price), `combo-${i}-price`, `${label}: 추가 금액을 숫자로 입력해 주세요.`);
-    if (priceOk && discountOk && isInt(c.price)) {
+    need(c.stock === null ? !c.usable : isInt(c.stock) && c.stock >= 0 && c.stock <= 99999999, `combo-${i}-stock`, `${label}: 재고를 입력해 주세요.`);
+    // 판매하지 않는 옵션의 추가 금액도 네이버로 보내므로 함께 확인한다.
+    const optionOk = isInt(c.price) && c.price % 10 === 0;
+    need(optionOk, `combo-${i}-price`, `${label}: 추가 금액을 10원 단위로 입력해 주세요.`);
+    if (priceOk && optionOk) {
+      need(c.price >= low && c.price <= high, `combo-${i}-price`, `${label}: 정상가 ${won(p.salePrice)}이면 추가 금액은 ${won(low)}~${won(high)}까지 넣을 수 있습니다.`);
+    }
+    if (priceOk && discountOk && optionOk && c.usable) {
       need(finalPrice(p) + c.price >= 10, `combo-${i}-price`, `${label}: 할인된 가격과 추가 금액의 합이 10원 이상이어야 합니다.`);
     }
   });
@@ -109,6 +141,30 @@ function validate(p) {
   need(/^[\d-]{8,14}$/.test(p.asPhone), 'asPhone', 'A/S 전화번호를 숫자와 -로 입력해 주세요.');
   required('asGuide', 'A/S 안내');
   return errors;
+}
+
+// 네이버가 알려 준 항목 이름을 화면의 입력칸과 연결한다.
+const NAVER_FIELDS = [
+  [/optionCombinations\[(\d+)\]\.stockQuantity/, m => `combo-${m[1]}-stock`],
+  [/optionCombinations\[(\d+)\]\.optionName/, () => 'colorInput'],
+  [/optionCombinations\[(\d+)\]/, m => `combo-${m[1]}-price`],
+  [/optionInfo/, () => 'combo-0-price'],
+  ...Object.entries({
+    freeConditionalAmount: 'freeOver', baseFee: 'baseFee', returnDeliveryFee: 'returnFee', exchangeDeliveryFee: 'exchangeFee',
+    shippingAddressId: 'releaseAddress', returnAddressId: 'refundAddress', deliveryCompany: 'deliveryCompany',
+    leafCategoryId: 'categoryId', ertification: 'categoryId', discountMethod: 'discountValue', salePrice: 'salePrice',
+    'wear.material': 'material', 'wear.color': 'noticeColor', 'wear.size': 'noticeSize', 'wear.caution': 'caution',
+    'wear.packDate': 'packDate', 'wear.warrantyPolicy': 'warranty', 'wear.afterServiceDirector': 'director', anufacturer: 'manufacturer',
+    afterServiceTelephoneNumber: 'asPhone', afterServiceGuideContent: 'asGuide', importer: 'originText', originAreaInfo: 'originCode',
+    manufactureDefineNo: 'styleNo', brandName: 'brand', images: 'mainImage', 'originProduct.name': 'name',
+  }).map(([key, field]) => [new RegExp(key.replace('.', '\\.')), () => field]),
+];
+function naverField(name) {
+  for (const [pattern, field] of NAVER_FIELDS) {
+    const match = pattern.exec(name);
+    if (match) return field(match);
+  }
+  return '';
 }
 
 // 순서는 PRD.md "레퍼런스 상품"의 상세설명 순서 1~7과 같다.
@@ -157,6 +213,10 @@ function buildPayload(p, urlOf) {
   if (p.originCode === '02') originAreaInfo.importer = p.originText;
   if (p.originCode === '04') originAreaInfo.content = p.originText;
 
+  const claimDeliveryInfo = { returnDeliveryFee: p.returnFee, exchangeDeliveryFee: p.exchangeFee };
+  if (p.releaseAddress) claimDeliveryInfo.shippingAddressId = Number(p.releaseAddress);
+  if (p.refundAddress) claimDeliveryInfo.returnAddressId = Number(p.refundAddress);
+
   const originProduct = {
     statusType: 'SALE',
     saleType: 'NEW',
@@ -174,7 +234,7 @@ function buildPayload(p, urlOf) {
       deliveryAttributeType: 'NORMAL',
       deliveryCompany: p.deliveryCompany,
       deliveryFee,
-      claimDeliveryInfo: { returnDeliveryFee: p.returnFee, exchangeDeliveryFee: p.exchangeFee },
+      claimDeliveryInfo,
     },
     detailAttribute: {
       naverShoppingSearchInfo: { brandName: p.brand, manufacturerName: p.manufacturer },
@@ -192,6 +252,7 @@ function buildPayload(p, urlOf) {
         })),
         useStockManagement: true,
       },
+      productAttributes: p.attributes.flatMap(a => a.values.filter(v => v.selected).map(v => ({ attributeSeq: a.id, attributeValueSeq: v.id }))),
       taxType: 'TAX',
       minorPurchasable: true,
       productInfoProvidedNotice: {
@@ -227,5 +288,5 @@ function buildPayload(p, urlOf) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { suggestName, comboKey, combosOf, finalPrice, validate, buildDetail, buildPayload };
+  module.exports = { suggestName, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
 }

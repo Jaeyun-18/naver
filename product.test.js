@@ -1,7 +1,7 @@
 // 실행: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { suggestName, comboKey, combosOf, finalPrice, validate, buildDetail, buildPayload } = require('./product.js');
+const { suggestName, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('./product.js');
 
 const urlOf = img => `https://example.test/${img.name}`;
 
@@ -17,6 +17,7 @@ function sample(overrides = {}) {
     deliveryNote: '배송글', returnNote: '환불글', inquiryNote: '문의글',
     noticeColor: '차콜, 아이보리, 블랙', noticeSize: '55, 66, 77', manufacturer: '제조사', caution: '드라이클리닝', packDate: '2026-11',
     warranty: '관계법령에 따름', director: '담당자 02-0000-0000', originCode: '00', originText: '', asPhone: '02-0000-0000', asGuide: '전화 문의',
+    connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [],
     ...overrides,
   };
   if (!overrides.combos) for (const c of combosOf(p)) p.combos[comboKey(c.color, c.size)] = { stock: 5 };
@@ -76,10 +77,10 @@ test('할인된 가격', () => {
 });
 
 test('할인된 가격과 추가 금액의 합이 10원 미만이면 막는다', () => {
-  const p = sample();
-  p.combos[comboKey('CH(차콜)', '55')] = { stock: 1, price: -44991 };
+  const p = sample({ salePrice: 20000, discountType: 'WON', discountValue: 12000 });
+  p.combos[comboKey('CH(차콜)', '55')] = { stock: 1, price: -8000 };
   assert.deepEqual(fields(p), ['combo-0-price']);
-  p.combos[comboKey('CH(차콜)', '55')].price = -44990;
+  p.combos[comboKey('CH(차콜)', '55')].price = -7990;
   assert.deepEqual(fields(p), []);
 });
 
@@ -121,6 +122,67 @@ test('입력한 글은 이스케이프한다', () => {
 
 test('기본 전시 상태는 전시 중지다', () => {
   assert.equal(buildPayload(sample(), urlOf).smartstoreChannelProduct.channelProductDisplayStatusType, 'SUSPENSION');
+});
+
+test('네이버에 연결되어 있으면 카테고리와 출고지, 반품지를 확인한다', () => {
+  assert.deepEqual(fields(sample({ connected: true })), ['categoryId', 'releaseAddress', 'refundAddress']);
+  assert.deepEqual(fields(sample({ connected: true, categoryName: '니트', releaseAddress: '1', refundAddress: '2' })), []);
+});
+
+test('선택한 속성과 주소만 전송 내용에 들어간다', () => {
+  const attributes = [{ id: 1, name: '핏', values: [{ id: 11 }, { id: 12, selected: true }] },
+    { id: 2, name: '주요소재', values: [{ id: 21, selected: true }, { id: 22, selected: true }] }];
+  const { detailAttribute, deliveryInfo } = buildPayload(sample({ attributes, releaseAddress: '100', refundAddress: '200' }), urlOf).originProduct;
+  assert.deepEqual(detailAttribute.productAttributes,
+    [{ attributeSeq: 1, attributeValueSeq: 12 }, { attributeSeq: 2, attributeValueSeq: 21 }, { attributeSeq: 2, attributeValueSeq: 22 }]);
+  assert.equal(deliveryInfo.claimDeliveryInfo.shippingAddressId, 100);
+  assert.equal(deliveryInfo.claimDeliveryInfo.returnAddressId, 200);
+});
+
+// 2026-12-22 실제 등록에서 네이버가 거절한 내용이다. 등록 전에 같은 칸을 알려 줘야 한다.
+test('네이버가 거절했던 조건을 등록 전에 막는다', () => {
+  assert.deepEqual(fields(sample({ freeOver: 60005, returnFee: 222, exchangeFee: 222 })), ['freeOver', 'returnFee', 'exchangeFee']);
+  assert.deepEqual(fields(sample({ baseFee: 6510, freeOver: 6500 })), ['freeOver']);
+  assert.deepEqual(fields(sample({ baseFee: 6510, freeOver: 6510 })), []);
+
+  const p = sample({ colors: ['CH'], sizes: ['55', '66'], salePrice: 60, discountType: 'NONE' });
+  const set = (size, value) => { p.combos[comboKey('CH', size)] = value; };
+  set('55', { stock: 2, price: 0 }); set('66', { stock: 2, price: 70 });
+  assert.deepEqual(fields(p), ['combo-1-price']);
+  set('66', { stock: 2, price: 60 }); // 실제로 등록된 값
+  assert.deepEqual(fields(p), []);
+  set('55', { stock: 2, price: 10 });
+  assert.deepEqual(fields(p), ['combo-0-price']);
+  set('55', { stock: 0, price: 0 });
+  assert.deepEqual(fields(p), ['combo-0-price']);
+
+  assert.deepEqual(fields(sample({ connected: true, categoryName: '가전', categoryBlocked: 'KC 인증', releaseAddress: '1', refundAddress: '2' })), ['categoryId']);
+});
+
+test('정상가에 따라 옵션 추가 금액의 범위가 달라진다', () => {
+  const at = (salePrice, price) => {
+    const p = sample({ salePrice, discountType: 'NONE' });
+    p.combos[comboKey('BK(블랙)', '77')] = { stock: 1, price, usable: false }; // 판매하지 않아도 확인한다.
+    return fields(p).length === 0;
+  };
+  assert.deepEqual([at(1990, 1990), at(1990, 2000), at(1990, -10)], [true, false, false]);
+  assert.deepEqual([at(2000, -1000), at(2000, -1010), at(9990, 9990), at(9990, 10000)], [true, false, true, false]);
+  assert.deepEqual([at(10000, 5000), at(10000, 5010), at(10000, -5000), at(10000, -5010)], [true, false, true, false]);
+});
+
+test('쓸 수 없는 문자와 긴 이름을 막는다', () => {
+  assert.deepEqual(fields(sample({ name: '니트*' })), ['name']);
+  assert.deepEqual(fields(sample({ name: '가'.repeat(101) })), ['name']);
+  assert.deepEqual(fields(sample({ colors: ['블랙?'] })), ['colorInput']);
+  assert.deepEqual(fields(sample({ sizes: ['a'.repeat(26)] })), ['sizeInput']);
+});
+
+test('네이버가 알려 준 항목을 입력칸과 연결한다', () => {
+  const o = 'originProduct.';
+  assert.deepEqual([o + 'deliveryInfo.deliveryFee.freeConditionalAmount', o + 'deliveryInfo.claimDeliveryInfo.returnDeliveryFee',
+    o + 'detailAttribute.productCertificationInfos', o + 'detailAttribute.optionInfo.optionCombinations[1].price',
+    o + 'detailAttribute.optionInfo.optionCombinations', o + 'name', o + 'salePrice', 'unknown'].map(naverField),
+  ['freeOver', 'returnFee', 'categoryId', 'combo-1-price', 'combo-0-price', 'name', 'salePrice', '']);
 });
 
 module.exports = { sample, urlOf };
