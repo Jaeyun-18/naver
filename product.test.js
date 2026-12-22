@@ -15,8 +15,8 @@ function sample(overrides = {}) {
     colors: ['CH(차콜)', 'IV(아이보리)', 'BK(블랙)'], sizes: ['55', '66', '77'], combos: {}, measures: {},
     material: '울 50%, 나일론 50%', sizeNote: '오차 안내', photos: {},
     storeNote: '더 보기', storeName: '우리 스토어', storeIntro: '여성복', storeLink: 'https://smartstore.naver.com/test', deliveryNote: '배송글', returnNote: '환불글', inquiryNote: '문의글',
-    noticeColor: '차콜, 아이보리, 블랙', noticeSize: '55, 66, 77', manufacturer: '제조사', caution: '드라이클리닝', packDate: '2026-11',
-    warranty: '관계법령에 따름', director: '담당자 02-0000-0000', originCode: '00', originText: '', asPhone: '02-0000-0000', asGuide: '전화 문의',
+    noticeMaterial: '상품상세참조', noticeColor: '상품상세참조', noticeSize: '상품상세참조', noticeManufacturer: '상품상세참조', manufacturer: '제조사',
+    caution: '상품상세참조', packDate: '상품상세참조', warranty: '상품상세참조', director: '상품상세참조', originCode: '00', originText: '', asPhone: '02-0000-0000', asGuide: '전화 문의',
     connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [],
     ...overrides,
   };
@@ -88,6 +88,8 @@ test('빠지거나 잘못된 항목을 알려 준다', () => {
   assert.deepEqual(fields(sample({ mainImage: null, salePrice: 1005, categoryId: '니트' })), ['mainImage', 'categoryId', 'salePrice']);
   assert.deepEqual(fields(sample({ discountType: 'WON', discountValue: 50000 })), ['discountValue']);
   assert.deepEqual(fields(sample({ originCode: '02' })), ['originText']);
+  assert.deepEqual(fields(sample({ originCode: '04' })), ['originText']);
+  assert.deepEqual(fields(sample({ originCode: '03' })), []);
   assert.deepEqual(fields(sample({ packDate: '' })), ['packDate']);
   const p = sample();
   p.measures['66'].chest = null;
@@ -96,6 +98,19 @@ test('빠지거나 잘못된 항목을 알려 준다', () => {
 
 test('색상 코드에 한글 이름을 붙인다', () => {
   assert.deepEqual(['CH', 'bk', 'CH(차콜)', '블랙', 'GR', 'ZZ'].map(colorLabel), ['CH(차콜)', 'BK(블랙)', 'CH(차콜)', '블랙', 'GR', 'ZZ']);
+});
+
+test('고시에 상품상세참조를 넣고, 제조연월은 글자와 연월을 다른 항목으로 보낸다', () => {
+  const attribute = p => buildPayload(p, urlOf).originProduct.detailAttribute;
+  const { returnCostReason, noRefundReason, qualityAssuranceStandard, compensationProcedure, troubleShootingContents, ...wear } =
+    attribute(sample()).productInfoProvidedNotice.wear;
+  assert.deepEqual(wear, Object.fromEntries(['material', 'color', 'size', 'manufacturer', 'caution', 'packDateText', 'warrantyPolicy', 'afterServiceDirector']
+    .map(key => [key, '상품상세참조'])));
+  assert.equal(attribute(sample()).naverShoppingSearchInfo.manufacturerName, '제조사');
+  const dated = attribute(sample({ packDate: '2026-11' })).productInfoProvidedNotice.wear;
+  assert.equal(dated.packDate, '2026-11');
+  assert.ok(!('packDateText' in dated));
+  assert.equal(naverField('originProduct.detailAttribute.productInfoProvidedNotice.wear.manufacturer'), 'noticeManufacturer');
 });
 
 test('상세설명은 레퍼런스 순서를 따른다', () => {

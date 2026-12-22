@@ -34,6 +34,7 @@
       <label class="f"><span>브랜드</span><input id="brand" data-keep></label>
       <label class="f"><span>품번</span><input id="styleNo"></label>
     </div>
+    <label class="f"><span>제조사 (필수)</span><input id="manufacturer" data-keep></label>
     <label class="f"><span>상품 설명 (필수)</span><input id="title" placeholder="예: 울 라운드 니트"></label>
     <label class="f"><span>상품명 (필수)</span><input id="name" data-auto>
       <p class="hint">브랜드 + 상품 설명 + 품번으로 자동 입력됩니다. 고칠 수 있고, 비우면 다시 자동으로 채워집니다.</p></label>
@@ -52,25 +53,6 @@
       <label class="f" id="discountBox"><span>할인 값 (필수)</span><input id="discountValue" type="number" min="1"></label>
     </div>
     <p class="hint" id="priceResult"></p>
-  </details>
-
-  <details class="section" open>
-    <summary>배송</summary>
-    <div class="row">
-      <label class="f"><span>택배사</span><select id="deliveryCompany" data-keep>
-        <option value="CJGLS">CJ대한통운</option><option value="HANJIN">한진택배</option><option value="HYUNDAI">롯데택배</option>
-        <option value="KGB">로젠택배</option><option value="EPOST">우체국택배</option></select></label>
-      <label class="f"><span>배송비 종류</span><select id="deliveryFeeType" data-keep>
-        <option value="CONDITIONAL_FREE">조건부 무료</option><option value="FREE">무료</option><option value="PAID">유료</option></select></label>
-      <label class="f" id="baseFeeBox"><span>배송비 (필수)</span><input id="baseFee" type="number" min="0" step="10" data-keep></label>
-      <label class="f" id="freeOverBox"><span>얼마 이상 무료 (필수)</span><input id="freeOver" type="number" min="0" step="10" data-keep></label>
-      <label class="f"><span>반품 배송비 (필수)</span><input id="returnFee" type="number" min="0" step="10" data-keep></label>
-      <label class="f"><span>교환 배송비 (필수)</span><input id="exchangeFee" type="number" min="0" step="10" data-keep></label>
-    </div>
-    <div id="addressBox" hidden>
-      <label class="f"><span>출고지 (필수)</span><select id="releaseAddress" data-keep></select></label>
-      <label class="f"><span>반품·교환지 (필수)</span><select id="refundAddress" data-keep></select></label>
-    </div>
   </details>
 
   <details class="section" open>
@@ -139,24 +121,44 @@
   </details>
 
   <details class="section" open>
-    <summary>의류 상품정보제공고시</summary>
-    <p class="hint" style="margin-bottom:10px">소재는 위에 입력한 내용을 씁니다. 색상과 치수는 옵션에서 자동으로 채워지고 고칠 수 있습니다.</p>
+    <summary>배송</summary>
     <div class="row">
-      <label class="f"><span>색상 (필수)</span><input id="noticeColor" data-auto></label>
-      <label class="f"><span>치수 (필수)</span><input id="noticeSize" data-auto></label>
-      <label class="f"><span>제조사 (필수)</span><input id="manufacturer" data-keep></label>
-      <label class="f"><span>제조연월 (필수)</span><input id="packDate" type="month"></label>
+      <label class="f"><span>택배사</span><select id="deliveryCompany" data-keep>
+        <option value="CJGLS">CJ대한통운</option><option value="HANJIN">한진택배</option><option value="HYUNDAI">롯데택배</option>
+        <option value="KGB">로젠택배</option><option value="EPOST">우체국택배</option></select></label>
+      <label class="f"><span>배송비 종류</span><select id="deliveryFeeType" data-keep>
+        <option value="CONDITIONAL_FREE">조건부 무료</option><option value="FREE">무료</option><option value="PAID">유료</option></select></label>
+      <label class="f" id="baseFeeBox"><span>배송비 (필수)</span><input id="baseFee" type="number" min="0" step="10" data-keep></label>
+      <label class="f" id="freeOverBox"><span>얼마 이상 무료 (필수)</span><input id="freeOver" type="number" min="0" step="10" data-keep></label>
+      <label class="f"><span>반품 배송비 (필수)</span><input id="returnFee" type="number" min="0" step="10" data-keep></label>
+      <label class="f"><span>교환 배송비 (필수)</span><input id="exchangeFee" type="number" min="0" step="10" data-keep></label>
     </div>
-    <label class="f"><span>세탁·취급 주의사항 (필수)</span><textarea id="caution"></textarea></label>
-    <label class="f"><span>품질보증기준 (필수)</span><textarea id="warranty" data-keep>소비자분쟁해결기준(공정거래위원회 고시) 및 관계법령에 따릅니다.</textarea></label>
-    <label class="f"><span>A/S 책임자와 전화번호 (필수)</span><input id="director" data-keep></label>
+    <div id="addressBox" hidden>
+      <label class="f"><span>출고지 (필수)</span><select id="releaseAddress" data-keep></select></label>
+      <label class="f"><span>반품·교환지 (필수)</span><select id="refundAddress" data-keep></select></label>
+    </div>
+  </details>
+
+  <details class="section" open>
+    <summary>의류 상품정보제공고시</summary>
+    <p class="hint" style="margin-bottom:10px">모두 "상품상세참조"로 채워져 있습니다. 필요한 항목만 고치세요. 제조연월은 2026-12처럼 써도 됩니다.</p>
+    <div class="row">
+      <label class="f"><span>제품 소재 (필수)</span><input id="noticeMaterial" value="상품상세참조"></label>
+      <label class="f"><span>색상 (필수)</span><input id="noticeColor" value="상품상세참조"></label>
+      <label class="f"><span>치수 (필수)</span><input id="noticeSize" value="상품상세참조"></label>
+      <label class="f"><span>제조자(사) (필수)</span><input id="noticeManufacturer" value="상품상세참조"></label>
+      <label class="f"><span>세탁·취급 주의사항 (필수)</span><input id="caution" value="상품상세참조"></label>
+      <label class="f"><span>제조연월 (필수)</span><input id="packDate" value="상품상세참조"></label>
+      <label class="f"><span>품질보증기준 (필수)</span><input id="warranty" value="상품상세참조"></label>
+      <label class="f"><span>A/S 책임자와 전화번호 (필수)</span><input id="director" value="상품상세참조"></label>
+    </div>
   </details>
 
   <details class="section" open>
     <summary>원산지와 A/S</summary>
     <div class="row">
-      <label class="f"><span>원산지</span><select id="originCode" data-keep>
-        <option value="00">국산</option><option value="02">수입산</option><option value="04">직접 입력</option></select></label>
+      <label class="f"><span>원산지</span><select id="originCode">
+        <option value="03">상세설명에 표시</option><option value="00">국산</option><option value="02">수입산</option><option value="04">직접 입력</option></select></label>
       <label class="f" id="originBox"><span id="originLabel"></span><input id="originText" data-keep></label>
     </div>
     <label class="f"><span>A/S 전화번호 (필수)</span><input id="asPhone" type="tel" data-keep></label>

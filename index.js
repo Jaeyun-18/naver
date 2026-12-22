@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
 let categories = []; // 네이버에서 받은 카테고리. 비어 있으면 연결 전이다.
 const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType', 'deliveryCompany', 'deliveryFeeType', 'material', 'sizeNote',
-  'deliveryNote', 'returnNote', 'inquiryNote', 'storeNote', 'storeName', 'storeIntro', 'storeLink', 'noticeColor', 'noticeSize', 'manufacturer', 'packDate', 'caution', 'warranty', 'director',
+  'deliveryNote', 'returnNote', 'inquiryNote', 'storeNote', 'storeName', 'storeIntro', 'storeLink', 'noticeMaterial', 'noticeColor', 'noticeSize', 'noticeManufacturer', 'manufacturer', 'packDate', 'caution', 'warranty', 'director',
   'originCode', 'originText', 'asPhone', 'asGuide', 'releaseAddress', 'refundAddress'];
 const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee'];
 const toNumber = v => v === '' ? null : Number(v);
@@ -49,7 +49,6 @@ function readForm() {
 function autofill() {
   const values = {
     name: suggestName({ brand: $('brand').value.trim(), title: $('title').value.trim(), styleNo: $('styleNo').value.trim() }),
-    noticeColor: state.colors.join(', '), noticeSize: state.sizes.join(', '),
   };
   for (const [id, value] of Object.entries(values)) if (!$(id).dataset.edited) $(id).value = value;
 }
@@ -119,7 +118,7 @@ function update() {
   $('discountBox').hidden = p.discountType === 'NONE';
   $('baseFeeBox').hidden = p.deliveryFeeType === 'FREE';
   $('freeOverBox').hidden = p.deliveryFeeType !== 'CONDITIONAL_FREE';
-  $('originBox').hidden = p.originCode === '00';
+  $('originBox').hidden = !['02', '04'].includes(p.originCode);
   $('originLabel').textContent = p.originCode === '02' ? '수입사 (필수)' : '원산지 내용 (필수)';
   const price = finalPrice(p);
   $('priceResult').textContent = p.discountType !== 'NONE' && p.salePrice && p.discountValue > 0 && price > 0 ? `할인된 가격: ${won(price)}` : '';

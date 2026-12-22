@@ -135,22 +135,26 @@ function validate(p) {
   required('inquiryNote', '문의 안내');
   need(!p.storeLink || /^https:\/\/smartstore\.naver\.com\/[\w-]+/.test(p.storeLink), 'storeLink', '스토어 주소는 https://smartstore.naver.com/ 으로 시작해야 합니다.');
 
+  required('noticeMaterial', '고시 소재');
   required('noticeColor', '고시 색상');
   required('noticeSize', '고시 치수');
+  required('noticeManufacturer', '고시 제조자(사)');
   required('manufacturer', '제조사');
-  need(/^\d{4}-(0[1-9]|1[0-2])$/.test(p.packDate), 'packDate', '제조연월을 선택해 주세요.');
+  required('packDate', '제조연월');
   required('caution', '세탁·취급 주의사항');
   required('warranty', '품질보증기준');
   required('director', 'A/S 책임자와 전화번호');
-  maxLen('material', '소재와 혼용률', 1500);
+  maxLen('noticeMaterial', '고시 소재', 1500);
   maxLen('noticeColor', '고시 색상', 200);
   maxLen('noticeSize', '고시 치수', 200);
+  maxLen('noticeManufacturer', '고시 제조자(사)', 200);
   maxLen('manufacturer', '제조사', 200);
+  maxLen('packDate', '제조연월', 300);
   maxLen('caution', '세탁·취급 주의사항', 1500);
   maxLen('warranty', '품질보증기준', 1500);
   maxLen('director', 'A/S 책임자와 전화번호', 200);
 
-  if (p.originCode !== '00') required('originText', p.originCode === '02' ? '수입사' : '원산지');
+  if (['02', '04'].includes(p.originCode)) required('originText', p.originCode === '02' ? '수입사' : '원산지');
   need(/^[\d-]{8,14}$/.test(p.asPhone), 'asPhone', 'A/S 전화번호를 숫자와 -로 입력해 주세요.');
   required('asGuide', 'A/S 안내');
   return errors;
@@ -166,7 +170,7 @@ const NAVER_FIELDS = [
     freeConditionalAmount: 'freeOver', baseFee: 'baseFee', returnDeliveryFee: 'returnFee', exchangeDeliveryFee: 'exchangeFee',
     shippingAddressId: 'releaseAddress', returnAddressId: 'refundAddress', deliveryCompany: 'deliveryCompany',
     leafCategoryId: 'categoryId', ertification: 'categoryId', discountMethod: 'discountValue', salePrice: 'salePrice',
-    'wear.material': 'material', 'wear.color': 'noticeColor', 'wear.size': 'noticeSize', 'wear.caution': 'caution',
+    'wear.material': 'noticeMaterial', 'wear.manufacturer': 'noticeManufacturer', 'wear.color': 'noticeColor', 'wear.size': 'noticeSize', 'wear.caution': 'caution',
     'wear.packDate': 'packDate', 'wear.warrantyPolicy': 'warranty', 'wear.afterServiceDirector': 'director', anufacturer: 'manufacturer',
     afterServiceTelephoneNumber: 'asPhone', afterServiceGuideContent: 'asGuide', importer: 'originText', originAreaInfo: 'originCode',
     manufactureDefineNo: 'styleNo', brandName: 'brand', images: 'mainImage', 'originProduct.name': 'name',
@@ -294,12 +298,13 @@ function buildPayload(p, urlOf) {
           qualityAssuranceStandard: '0',
           compensationProcedure: '0',
           troubleShootingContents: '0',
-          material: p.material,
+          material: p.noticeMaterial,
           color: p.noticeColor,
           size: p.noticeSize,
-          manufacturer: p.manufacturer,
+          manufacturer: p.noticeManufacturer,
           caution: p.caution,
-          packDate: p.packDate,
+          // 네이버는 연월과 글자를 다른 항목으로 받는다.
+          [/^\d{4}-(0[1-9]|1[0-2])$/.test(p.packDate) ? 'packDate' : 'packDateText']: p.packDate,
           warrantyPolicy: p.warranty,
           afterServiceDirector: p.director,
         },
