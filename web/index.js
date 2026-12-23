@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), percents: Object.create(null), attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
+const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), percents: Object.create(null), excluded: Object.create(null), mallMaterials: null, moreMaterials: [], attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
 let categories = []; // 네이버에서 받은 카테고리. 비어 있으면 연결 전이다.
 const CATEGORY_ROOT = '패션의류>여성의류>'; // 화면에 고정해 보여 주는 부분. 이 아래만 고를 수 있다.
 const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType', 'deliveryCompany', 'deliveryFeeType', 'material', 'sizeNote',
@@ -8,11 +8,11 @@ const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType'
 const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee', 'islandFee'];
 const toNumber = v => v === '' ? null : Number(v);
 
-/* 화면 전환: 주소의 #register, #fixed로 구분한다. 새로고침(새로 시작)해도 보던 화면이 유지된다.
+/* 화면 전환: 주소의 #idf, #register, #fixed로 구분한다. 새로고침(새로 시작)해도 보던 화면이 유지된다.
    data-on에 적힌 화면에서만 그 부분을 보인다. 상품등록과 고정 정보 수정은 같은 폼과 미리보기를 쓴다. */
 let screenName = '';
 function showScreen() {
-  const next = { '#register': 'register', '#fixed': 'fixed' }[location.hash] ?? 'home';
+  const next = { '#idf': 'idf', '#register': 'register', '#fixed': 'fixed' }[location.hash] ?? 'home';
   if (next === screenName) return;
   screenName = next;
   document.querySelectorAll('[data-on]').forEach(el => { el.hidden = !el.dataset.on.split(' ').includes(next); });
@@ -184,6 +184,7 @@ async function loadAttributes() {
       state.attributes = result.data.attributes;
       state.categoryBlocked = result.data.blocked;
       state.attributes.forEach(a => a.values.forEach(v => { v.selected = chosen.has(v.id); }));
+      applyMallMaterials();
       hint = state.attributes.length ? '구매자가 검색할 때 쓰입니다. 해당하는 것만 고르세요.' : '이 카테고리에는 고를 속성이 없습니다.';
     } else hint = result.message;
   }
@@ -205,14 +206,91 @@ function renderMaterials() {
   const materials = materialsOf(state);
   $('materialBox').hidden = !materials;
   $('materialInput').hidden = !!materials;
-  $('materialTable').innerHTML = materials?.length ? `<table class="grid"><tr><th>소재</th><th>비율 (%)</th></tr>${materials.map((m, i) =>
-    `<tr><td>${esc(m.name)}</td><td><input type="number" min="0" max="100" step="0.1" id="material-${i}" data-material="${i}" value="${m.percent ?? ''}" aria-label="${esc(m.name)} 비율"></td></tr>`).join('')}</table>` : '';
+  $('materialTable').innerHTML = materials?.length ? `<table class="grid"><tr><th>표시</th><th>소재</th><th>비율 (%)</th></tr>${materials.map((m, i) =>
+    `<tr><td><input type="checkbox" data-use="${i}" ${m.used ? 'checked' : ''} aria-label="${esc(m.name)} 상세정보에 표시"></td><td>${esc(m.name)}</td><td><input type="number" min="0" max="100" step="0.1" id="material-${i}" data-material="${i}" value="${m.percent ?? ''}" aria-label="${esc(m.name)} 비율"></td></tr>`).join('')}</table>` : '';
 }
 // 최대 개수를 고르면 나머지를 고를 수 없게 한다.
 function limitChecks(i) {
   const a = state.attributes[i];
   const full = a.multi && a.max && a.values.filter(v => v.selected).length >= a.max;
   document.querySelectorAll(`input[data-attr="${i}"]`).forEach(el => { el.disabled = full && !el.checked; });
+}
+
+/* IDF MALL: 품번으로 찾은 정보를 상품등록에서 직접 입력하는 칸에 그대로 넣는다. 통신은 idf.py가 한다. */
+let mall = null; // 검색해서 찾은 상품
+// 주요소재는 카테고리를 골라야 나오므로, 속성을 새로 받을 때마다 가져온 소재를 다시 고른다.
+function applyMallMaterials() {
+  const attribute = state.attributes.find(a => a.name === '주요소재');
+  if (!state.mallMaterials || !attribute) return;
+  const { selected, more, percents } = matchMaterials(state.mallMaterials, attribute);
+  attribute.values.forEach(v => { v.selected = selected.includes(v.name); });
+  state.moreMaterials = more;
+  Object.assign(state.percents, percents);
+}
+async function searchMall() {
+  if ($('idfSearch').disabled) return;
+  $('idfSearch').disabled = true;
+  $('idfResult').hidden = true;
+  $('idfStatus').textContent = '검색하는 중…';
+  try {
+    const result = await window.pywebview.api.idf_search($('idfCode').value);
+    mall = result.data;
+    $('idfStatus').textContent = !result.ok ? result.message : mall ? '상품을 찾았습니다. 맞는 상품인지 확인해 주세요.' : 'IDF MALL에 이 품번의 상품이 없습니다. 품번을 확인해 주세요.';
+    if (mall) {
+      $('idfInfo').innerHTML = infoTable([['상품 이름', mall.title], ['품번', mall.code], ['정상가', won(mall.price)], ['색상', mall.colors.map(c => c.name).join(', ')],
+        ['사이즈', mall.sizes.join(', ')], ['소재 (겉감)', mall.materials.map(m => `${m.name} ${m.percent ? `${m.percent}%` : ''}`).join(', ')]]);
+      $('idfResult').hidden = false;
+    }
+  } catch { $('idfStatus').textContent = '검색하지 못했습니다. 앱을 다시 열고 시도해 주세요.'; }
+  $('idfSearch').disabled = false;
+}
+async function mallImage(path) {
+  const result = await window.pywebview.api.idf_photo(path);
+  if (!result.ok) return null;
+  const bytes = Uint8Array.from(atob(result.data.split(',')[1]), c => c.charCodeAt(0));
+  const file = new File([bytes], path.split('/').pop());
+  return await isImage(file) && file.size < 9.9e6 ? { name: file.name, file, url: URL.createObjectURL(file) } : null;
+}
+async function pickMall() {
+  if ((state.mainImage || state.colors.length || $('title').value.trim()) && !confirm('입력하던 상품 정보를 지우고 이 상품으로 채울까요?')) return;
+  const m = mall, form = $('form');
+  const paths = [...new Set([m.mainImage, ...m.extraImages, ...m.colors.flatMap(c => c.photos), m.sizeImage].filter(Boolean))];
+  const images = {};
+  form.inert = true; // 사진을 받는 동안 입력한 내용이 덮이지 않게 한다.
+  try {
+    for (const [i, path] of paths.entries()) {
+      $('idfStatus').textContent = `사진 가져오는 중 (${i + 1}/${paths.length})`;
+      images[path] = await mallImage(path);
+    }
+  } catch {
+    $('idfStatus').textContent = '사진을 가져오지 못했습니다. 앱을 다시 열고 시도해 주세요.';
+    return;
+  } finally { form.inert = false; }
+  const take = list => list.map(path => images[path]).filter(Boolean);
+  Object.assign(state, {
+    mainImage: images[m.mainImage] ?? null, extraImages: take(m.extraImages), colors: m.colors.map(c => c.name), sizes: m.sizes, combos: {},
+    measures: Object.create(null), photos: Object.assign(Object.create(null), Object.fromEntries(m.colors.map(c => [c.name, take(c.photos)]))),
+    percents: Object.create(null), excluded: Object.create(null), mallMaterials: m.materials, moreMaterials: [],
+  });
+  $('title').value = m.title;
+  $('styleNo').value = m.code;
+  $('salePrice').value = m.price;
+  $('colorInput').value = $('sizeInput').value = $('bulkStock').value = '';
+  $('material').value = m.materials.length ? `겉감 / ${m.materials.map(x => `${x.name}${x.percent ? `${x.percent}%` : ''}`).join(' ')}` : '';
+  $('sizeGuide').innerHTML = images[m.sizeImage] ? `<img class="size-guide" src="${images[m.sizeImage].url}" alt="IDF MALL의 실측표. 아래 칸에 옮겨 적어 주세요.">` : '';
+  state.attributes.forEach(a => a.values.forEach(v => { v.selected = false; })); // 앞 상품에서 고른 속성을 남기지 않는다.
+  applyMallMaterials();
+  renderAttributes($('attributeHint').textContent);
+  renderOptions();
+  showErrors([]);
+  $('done').hidden = true;
+  const missing = paths.filter(path => !images[path]).length;
+  const noPhoto = m.colors.filter(c => !state.photos[c.name].length).map(c => c.name);
+  $('mallNote').textContent = ['IDF MALL의 정보로 채웠습니다. 카테고리와 상품 속성, 재고, 실측은 직접 입력해 주세요.',
+    missing && `가져오지 못한 사진이 ${missing}장 있습니다.`, noPhoto.length && `사진이 없는 색상: ${noPhoto.join(', ')}`].filter(Boolean).join(' ');
+  $('mallNote').hidden = false;
+  $('idfStatus').textContent = '상품등록 화면에 채웠습니다.';
+  location.hash = 'register';
 }
 
 /* 오류 표시 */
@@ -236,7 +314,7 @@ function showErrors(errors) {
 /* 이벤트 */
 $('form').addEventListener('input', e => {
   const el = e.target, d = el.dataset;
-  if (el.type === 'file' || ['colorInput', 'sizeInput', 'bulkStock'].includes(el.id)) return;
+  if (el.type === 'file' || ['colorInput', 'sizeInput', 'bulkStock', 'idfCode'].includes(el.id)) return;
   if (d.combo) {
     const c = combosOf(state)[d.i], key = comboKey(c.color, c.size);
     state.combos[key] = { ...state.combos[key], [d.combo]: d.combo === 'usable' ? el.checked : toNumber(el.value) };
@@ -248,6 +326,7 @@ $('form').addEventListener('input', e => {
     limitChecks(d.attr);
     renderMaterials();
   }
+  if (d.use) state.excluded[materialsOf(state)[d.use].name] = !el.checked;
   if (d.material) state.percents[materialsOf(state)[d.material].name] = toNumber(el.value);
   if (d.measure) {
     const size = measuredSizes(state)[d.i];
@@ -276,6 +355,7 @@ $('form').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
   if (e.isComposing) return;
   e.preventDefault(); // 입력 중 Enter로 등록 창이 열리지 않게 한다.
+  if (e.target.id === 'idfCode') searchMall();
   if (e.target.id === 'colorInput') addOptions('colors');
   if (e.target.id === 'sizeInput') addOptions('sizes');
   if (e.target.id === 'bulkStock') $('fillStock').click();
@@ -296,6 +376,8 @@ $('form').addEventListener('click', e => {
   }
   if (isFixed(d.goto)) { location.hash = 'fixed'; showScreen(); }
   if (d.goto) { openSection(d.goto); $(d.goto)?.focus(); $(d.goto)?.scrollIntoView({ block: 'center' }); }
+  if (el.id === 'idfSearch') searchMall();
+  if (el.id === 'idfPick') pickMall();
   if (el.id === 'saveFixed') saveFixed();
   if (el.id === 'newProduct') location.reload();
 });

@@ -8,6 +8,7 @@ from pathlib import Path
 import webview
 from keyring.backends.Windows import WinVaultKeyring
 
+import idf
 import naver
 
 HERE = Path(__file__).resolve().parent
@@ -88,6 +89,19 @@ class Api:
         payload["smartstoreChannelProduct"]["channelProductDisplayStatusType"] = "SUSPENSION"
         payload.pop("windowChannelProduct", None)
         return self._ask(naver.create_product, payload)
+
+    def idf_search(self, code):
+        """IDF MALL에서 품번이 같은 상품을 찾는다. 없으면 data가 None이다."""
+        return self._read_idf(idf.find, code)
+
+    def idf_photo(self, path):
+        return self._read_idf(idf.get_photo, path)
+
+    def _read_idf(self, function, *args):
+        try:
+            return {"ok": True, "data": function(*args)}
+        except idf.IdfError as error:
+            return {"ok": False, "message": str(error)}
 
     def _ask(self, function, *args):
         """저장된 정보로 네이버에 조회한다. 토큰이 만료됐으면 새로 받아 한 번만 다시 한다."""

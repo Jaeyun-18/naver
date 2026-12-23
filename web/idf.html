@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- IDF MALL 검색 칸. index.html이 이 파일의 main 내용을 가져가 표시한다. 상품을 채우면 상품등록 화면으로 넘어간다. 동작은 index.js에 있다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'none'">
+<title>IDF MALL 검색</title>
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
+<main>
+<details class="section" open>
+  <summary>IDF MALL 검색</summary>
+  <label class="f" for="idfCode"><span>품번</span></label>
+  <div class="add"><input id="idfCode" placeholder="예: TWHJKQ82090"><button class="btn" type="button" id="idfSearch">검색</button></div>
+  <p class="hint" id="idfStatus" role="status">품번 전체를 입력해 주세요.</p>
+  <div id="idfResult" hidden>
+    <div id="idfInfo" style="margin:12px 0"></div>
+    <button class="btn primary" type="button" id="idfPick">이 상품으로 채우기</button>
+  </div>
+</details>
+</main>
+<script>parent.postMessage(document.querySelector('main').innerHTML, '*');</script>
+</body>
+</html>

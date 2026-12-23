@@ -119,7 +119,7 @@ function renderPreview(p) {
         <h2 class="p-name">${esc(p.name) || '상품명'}</h2>
         ${discounted ? `<span class="p-before">${won(p.salePrice)}</span>` : ''}
         <p class="p-price">${discounted ? `<span class="p-rate">${rate}%</span>${won(price)}` : won(p.salePrice ?? 0)}</p>
-        <div class="p-block"><p>택배배송 · ${esc(p.companyName)}</p><p>배송비 ${fee}</p>${p.islandFee ? `<p>제주·도서산간 추가 ${won(p.islandFee)}</p>` : ''}</div>
+        <div class="p-block"><p>택배배송 · ${esc(p.companyName)}</p><p>배송비 ${fee}</p>${p.islandFee ? `<p>제주, 도서지역 추가 ${won(p.islandFee)}</p>` : ''}</div>
         <div class="p-block">${optionSelects(p)}</div>
       </div>
     </div>

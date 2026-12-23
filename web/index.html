@@ -11,7 +11,7 @@
 <body>
 <header>
   <h1>스마트스토어 상품 등록</h1>
-  <a class="btn" href="#" data-on="register fixed" hidden>메인화면</a>
+  <a class="btn" href="#" data-on="idf register fixed" hidden>메인화면</a>
   <a class="btn" href="#register" data-on="fixed" hidden>상품등록</a>
   <div class="tools" data-on="register" hidden>
     <button class="btn" type="button" id="restart">새로 시작</button>
@@ -23,7 +23,7 @@
 <main class="home" data-on="home">
   <h2>메인화면</h2>
   <div class="tiles">
-    <button class="tile" type="button" disabled>IDF MALL 검색<span class="hint">준비 중</span></button>
+    <a class="tile" href="#idf">IDF MALL 검색</a>
     <a class="tile" href="#register">상품등록</a>
     <a class="tile" href="#fixed">고정 정보 수정</a>
   </div>
@@ -34,13 +34,14 @@
   </div>
 </main>
 
-<div class="layout" data-on="register fixed" hidden>
+<div class="layout" data-on="idf register fixed" hidden>
 <form id="form" novalidate autocomplete="off">
   <div data-on="fixed" data-page="fixed.html"></div>
+  <div data-on="idf" data-page="idf.html"></div>
   <div data-on="register" data-page="register.html"></div>
 </form>
 
-<iframe class="preview" id="preview" src="preview.html" title="상품 페이지 미리보기"></iframe>
+<iframe class="preview" id="preview" data-on="register fixed" src="preview.html" title="상품 페이지 미리보기"></iframe>
 </div>
 
 <dialog id="connect" aria-labelledby="connectTitle">
@@ -59,7 +60,7 @@
 </dialog>
 
 <script>
-// 상품등록과 고정 정보 수정 화면은 파일이 따로 있다. 둘을 data-page 자리에 넣은 뒤 동작(index.js)을 시작한다.
+// IDF MALL 검색, 상품등록, 고정 정보 수정 화면은 파일이 따로 있다. 모두 data-page 자리에 넣은 뒤 동작(index.js)을 시작한다.
 // 페이지를 이동하지 않으므로 화면을 오가도 입력한 내용과 사진이 남는다. 파일로 연 화면은 서로 읽을 수 없어 메시지로 받는다.
 {
   const parts = document.querySelectorAll('[data-page]');

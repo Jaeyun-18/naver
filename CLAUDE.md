@@ -60,17 +60,19 @@
 
 ## 현재 구조
 
-- `web/index.html`: 제목 줄, 메인화면, 네이버 연결 창의 구성. 시작할 때 `register.html`과 `fixed.html`의 내용을 `data-page` 자리에 넣고 `index.js`를 실행한다. 화면에서 직접 나가는 외부 요청은 막혀 있고, 통신은 `app.py`를 거친다.
+- `web/index.html`: 제목 줄, 메인화면, 네이버 연결 창의 구성. 시작할 때 `idf.html`, `register.html`, `fixed.html`의 내용을 `data-page` 자리에 넣고 `index.js`를 실행한다. 화면에서 직접 나가는 외부 요청은 막혀 있고, 통신은 `app.py`를 거친다.
+- `web/idf.html`: IDF MALL 검색 화면. 찾은 상품으로 채우면 상품등록 화면으로 넘어간다.
 - `web/register.html`: 상품등록 화면의 입력 폼과 등록 확인 창
 - `web/fixed.html`: 고정 정보 수정 화면의 입력 폼
-- `web/index.css`: 위 세 화면의 모양
-- `web/index.js`: 위 세 화면의 동작. 화면 전환(`#register`, `#fixed`. `data-on`에 적힌 화면에서만 보인다), 입력 읽기, 저장, 옵션과 사진, 오류 표시, 등록, 네이버 연결
+- `web/index.css`: 위 네 화면의 모양
+- `web/index.js`: 위 네 화면의 동작. 화면 전환(`#idf`, `#register`, `#fixed`. `data-on`에 적힌 화면에서만 보인다), 입력 읽기, 저장, 옵션과 사진, 오류 표시, 등록, 네이버 연결, IDF MALL에서 찾은 상품으로 채우기
 - `web/preview.html`: 상품 페이지 미리보기. `index.html` 안에 iframe으로 표시되고, 입력값을 메시지(`postMessage`)로 받아 그린다.
 - `web/product.js`: 옵션 조합, 입력 검사(`validate`), 상세설명(`buildDetail`), 전송 내용 생성(`buildPayload`)
 - `tests/product.test.js`: 위 계산의 테스트. `node --test`로 실행한다.
 - `app.py`: `index.html`을 Windows 창으로 띄우고, 기본값과 기록을 `%APPDATA%\naver-register\data.json`에 저장한다.
 - `naver.py`: 서명, 토큰 발급, 카테고리·주소록·속성 조회, 사진 업로드, 상품 등록, 오류 설명. 애플리케이션 ID와 시크릿은 `app.py`가 자격 증명 관리자(`naver-register`)에 저장한다.
-- `tests/test_app.py`, `tests/test_naver.py`: 저장과 네이버 연결 테스트. `.venv\Scripts\python -m unittest discover tests`로 실행한다.
+- `idf.py`: IDF MALL에서 품번으로 상품을 찾아 정보와 사진을 읽는다. 읽는 방법은 `docs/progress.md`의 "IDF MALL 조사 결과"에 있다.
+- `tests/test_app.py`, `tests/test_naver.py`, `tests/test_idf.py`: 저장, 네이버 연결, IDF MALL 읽기 테스트. `.venv\Scripts\python -m unittest discover tests`로 실행한다.
 - 앱 실행: `.venv\Scripts\python app.py`
 - exe 만들기 (결과는 `dist\naver-register`, 화면이나 코드를 바꾸면 다시 만든다):
   `.venv\Scripts\pyinstaller --noconfirm --clean --windowed --onedir --name naver-register --specpath build --add-data "%CD%\web;web" app.py` (명령 프롬프트 기준. PowerShell에서는 `%CD%` 대신 `$PWD`)

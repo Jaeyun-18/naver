@@ -1,7 +1,7 @@
 // 실행: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { materialText, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
+const { materialText, matchMaterials, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
 
 const urlOf = img => `https://example.test/${img.name}`;
 
@@ -17,7 +17,7 @@ function sample(overrides = {}) {
     storeNote: '더 보기', storeName: '우리 스토어', storeIntro: '여성복', storeLink: 'https://smartstore.naver.com/test', deliveryNote: '배송글', returnNote: '환불글', inquiryNote: '문의글',
     noticeMaterial: '상품상세참조', noticeColor: '상품상세참조', noticeSize: '상품상세참조', noticeManufacturer: '상품상세참조', manufacturer: '제조사',
     caution: '상품상세참조', packDate: '상품상세참조', warranty: '상품상세참조', director: '상품상세참조', originCode: '00', originText: '', asPhone: '02-0000-0000', asGuide: '전화 문의',
-    connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [], percents: {},
+    connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [], percents: {}, excluded: {}, moreMaterials: [],
     ...overrides,
   };
   if (!overrides.combos) for (const c of combosOf(p)) p.combos[comboKey(c.color, c.size)] = { stock: 5 };
@@ -228,7 +228,7 @@ module.exports = { sample, urlOf };
 
 test('제주와 도서산간에 같은 추가 배송비를 보낸다', () => {
   const fee = p => buildPayload(p, urlOf).originProduct.deliveryInfo.deliveryFee;
-  assert.deepEqual(fee(sample()).deliveryFeeByArea, { deliveryAreaType: 'AREA_3', area2extraFee: 6000, area3extraFee: 6000 });
+  assert.deepEqual(fee(sample()).deliveryFeeByArea, { deliveryAreaType: 'AREA_2', area2extraFee: 6000 });
   assert.ok(!('deliveryFeeByArea' in fee(sample({ islandFee: 0 }))));
   assert.deepEqual(fields(sample({ islandFee: null })), ['islandFee']);
   assert.deepEqual(fields(sample({ islandFee: 6005 })), ['islandFee']);
@@ -256,4 +256,28 @@ test('소재와 혼용률은 고른 주요소재와 비율로 만든다', () => 
   assert.deepEqual(fields(sample({ attributes: [{ id: 2, name: '주요소재', values: [] }] })), ['attr-0']);
   assert.equal(materialText(sample()), '울 50%, 나일론 50%'); // 주요소재를 고를 수 없으면 직접 쓴 글
   assert.deepEqual(fields(sample({ material: '' })), ['material']);
+});
+
+test('체크를 끈 소재는 상세정보에서만 빠진다', () => {
+  const attributes = [{ id: 2, name: '주요소재', values: ['울/모', '폴리에스테르', '아크릴'].map((name, id) => ({ id, name, selected: true })) }];
+  const p = (percents, ...off) => sample({ attributes, percents, excluded: Object.fromEntries(off.map(name => [name, true])) });
+  const percents = { '울/모': 60, 폴리에스테르: 39, 아크릴: 1 };
+  assert.equal(materialText(p(percents, '아크릴')), '겉감 / 울/모60% 폴리에스테르39%');
+  assert.deepEqual(validate(p(percents, '아크릴')), []);
+  assert.deepEqual(validate(p({ '울/모': 60, 폴리에스테르: 40, 아크릴: 1 }, '아크릴')), []); // 남은 소재로 100%를 맞춘 경우
+  assert.deepEqual(fields(p({ '울/모': 60, 폴리에스테르: 30, 아크릴: 1 }, '아크릴')), ['material-0']);
+  assert.deepEqual(fields(p(percents, '울/모', '폴리에스테르', '아크릴')), ['material-0']);
+  assert.equal(buildPayload(p(percents, '아크릴'), urlOf).originProduct.detailAttribute.productAttributes.length, 3);
+});
+
+test('IDF MALL의 소재는 비율이 높은 것부터 최대 개수만 고르고, 나머지도 상세정보에 나온다', () => {
+  const values = ['폴리에스테르', '울/모', '레이온/인견', '면'].map((name, id) => ({ id, name }));
+  const attribute = { name: '주요소재', max: 2, values };
+  const mall = [['레이온', 3], ['모', 55], ['금속섬유', 1], ['폴리에스터', 41]].map(([name, percent]) => ({ name, percent }));
+  const { selected, more, percents } = matchMaterials(mall, attribute);
+  assert.deepEqual(selected, ['울/모', '폴리에스테르']);
+  assert.deepEqual(more, ['레이온/인견', '금속섬유']);
+  const p = sample({ percents, moreMaterials: more, attributes: [{ ...attribute, values: values.map(v => ({ ...v, selected: selected.includes(v.name) })) }] });
+  assert.equal(materialText(p), '겉감 / 울/모55% 폴리에스테르41% 레이온/인견3% 금속섬유1%');
+  assert.deepEqual(validate(p), []);
 });

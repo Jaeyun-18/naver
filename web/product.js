@@ -52,13 +52,27 @@ function measuredSizes(p) {
 // 상품 속성의 주요소재에서 고른 소재와 혼용률. 주요소재가 없는 카테고리나 연결 전에는 null이고, 직접 입력한 글을 쓴다.
 function materialsOf(p) {
   const attribute = p.attributes.find(a => a.name === '주요소재');
-  return attribute ? attribute.values.filter(v => v.selected).map(v => ({ name: v.name, percent: p.percents[v.name] ?? null })) : null;
+  if (!attribute) return null;
+  const selected = attribute.values.filter(v => v.selected).map(v => v.name);
+  return [...new Set([...selected, ...p.moreMaterials])].map(name => ({ name, percent: p.percents[name] ?? null, used: !p.excluded[name] }));
 }
-// 비율이 높은 소재부터 쓴다. 비율을 비운 소재(기모 등)는 뺀다.
+// IDF MALL의 소재를 주요소재의 값과 잇는다. 비율이 높은 것부터 최대 개수만큼 고르고, 나머지(more)는 상세정보에만 쓴다.
+const MATERIAL_NAMES = { 폴리에스터: '폴리에스테르', '인조가죽 (합성가죽)': '인조가죽(합성피혁)' };
+function matchMaterials(materials, attribute) {
+  const result = { selected: [], more: [], percents: {} };
+  for (const { name, percent } of [...materials].sort((a, b) => b.percent - a.percent)) {
+    const value = attribute.values.find(v => v.name === MATERIAL_NAMES[name] || v.name.split('/').includes(name))?.name;
+    const full = attribute.max && result.selected.length >= attribute.max;
+    (value && !full ? result.selected : result.more).push(value ?? name);
+    result.percents[value ?? name] = percent;
+  }
+  return result;
+}
+// 비율이 높은 소재부터 쓴다. 체크를 끈 소재와 비율을 비운 소재(기모 등)는 뺀다.
 function materialText(p) {
   const list = materialsOf(p);
   if (!list) return p.material;
-  const used = list.filter(m => m.percent !== null).sort((a, b) => b.percent - a.percent);
+  const used = list.filter(m => m.used && m.percent !== null).sort((a, b) => b.percent - a.percent);
   return used.length ? `겉감 / ${used.map(m => `${m.name}${m.percent}%`).join(' ')}` : '';
 }
 
@@ -150,9 +164,12 @@ function validate(p) {
   if (!materials) required('material', '소재와 혼용률');
   else if (!materials.length) need(false, `attr-${p.attributes.findIndex(a => a.name === '주요소재')}`, '상품 속성에서 주요소재를 골라 주세요.');
   else {
-    materials.forEach((m, i) => need(m.percent === null || (m.percent > 0 && m.percent <= 100), `material-${i}`, `${m.name}: 혼용률을 0보다 크고 100 이하인 숫자로 입력해 주세요.`));
-    const total = Math.round(materials.reduce((sum, m) => sum + m.percent, 0) * 10) / 10;
-    need(total === 100, 'material-0', `혼용률의 합이 100%여야 합니다. 지금은 ${total}%입니다.`);
+    materials.forEach((m, i) => need(!m.used || m.percent === null || (m.percent > 0 && m.percent <= 100), `material-${i}`, `${m.name}: 혼용률을 0보다 크고 100 이하인 숫자로 입력해 주세요.`));
+    // 1%짜리 소재를 표시에서 뺀 경우처럼, 뺀 소재까지 더해 100%면 비율은 바르게 입력한 것이다.
+    const totalOf = list => Math.round(list.reduce((sum, m) => sum + m.percent, 0) * 10) / 10;
+    const used = materials.filter(m => m.used), total = totalOf(used);
+    if (!used.some(m => m.percent)) need(false, 'material-0', '상세정보에 넣을 소재를 체크하고 비율을 입력해 주세요.');
+    else need(total === 100 || totalOf(materials) === 100, 'material-0', `혼용률의 합이 100%여야 합니다. 지금은 ${total}%입니다.`);
   }
   required('sizeNote', '측정 오차와 색상 차이 안내');
   required('deliveryNote', '배송 안내');
@@ -268,8 +285,8 @@ function buildPayload(p, urlOf) {
   const deliveryFee = { deliveryFeeType: p.deliveryFeeType };
   if (p.deliveryFeeType !== 'FREE') Object.assign(deliveryFee, { baseFee: p.baseFee, deliveryFeePayType: 'PREPAID' });
   if (p.deliveryFeeType === 'CONDITIONAL_FREE') deliveryFee.freeConditionalAmount = p.freeOver;
-  // AREA_3은 제주(area2)와 그 외 도서산간(area3)을 따로 받는다. 두 곳에 같은 금액을 쓴다.
-  if (p.islandFee) deliveryFee.deliveryFeeByArea = { deliveryAreaType: 'AREA_3', area2extraFee: p.islandFee, area3extraFee: p.islandFee };
+  // AREA_2(2권역)는 제주와 도서산간을 한 금액으로 묶는다. AREA_3으로 보내면 상품 페이지에 두 지역이 따로 적힌다.
+  if (p.islandFee) deliveryFee.deliveryFeeByArea = { deliveryAreaType: 'AREA_2', area2extraFee: p.islandFee };
 
   const originAreaInfo = { originAreaCode: p.originCode };
   if (p.originCode === '02') originAreaInfo.importer = p.originText;
@@ -351,5 +368,5 @@ function buildPayload(p, urlOf) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { materialText, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
+  module.exports = { materialText, matchMaterials, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
 }

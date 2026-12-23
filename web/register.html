@@ -10,6 +10,7 @@
 </head>
 <body>
 <main>
+<p class="warn" id="mallNote" role="status" style="margin:0 0 14px" hidden></p>
 <details class="section" open>
   <summary>상품 이미지</summary>
   <label class="f"><span>대표 이미지 (필수)</span><input type="file" id="mainImage" accept=".jpg,.jpeg,.png,.gif,.bmp">
@@ -65,13 +66,14 @@
   <summary>상세설명</summary>
   <div id="measureBox" hidden>
     <strong>사이즈별 실측 (cm)</strong>
+    <div id="sizeGuide"></div>
     <div class="scroll" id="measureTable"></div>
     <p class="hint" style="margin-bottom:12px">실측은 55, 66만 상세정보에 나옵니다. 둘 다 없는 상품은 모든 사이즈가 나옵니다. 실측을 비운 사이즈는 상세정보에서 줄이 빠집니다. 해당 없는 항목은 모든 사이즈에서 비워 주세요.</p>
   </div>
   <div id="materialBox" hidden>
     <strong>소재와 혼용률 (필수)</strong>
     <div class="scroll" id="materialTable"></div>
-    <p class="hint" style="margin-bottom:12px">상품 속성의 주요소재에서 고른 소재가 나옵니다. 비율을 비운 소재는 상세정보에서 빠집니다.<br><b id="materialResult"></b></p>
+    <p class="hint" style="margin-bottom:12px">상품 속성의 주요소재에서 고른 소재가 나옵니다. 왼쪽 체크를 끄거나 비율을 비운 소재는 상세정보에서 빠집니다. 주요소재 선택은 바뀌지 않습니다.<br><b id="materialResult"></b></p>
   </div>
   <label class="f" id="materialInput"><span>소재와 혼용률 (필수)</span><textarea id="material" placeholder="예: 겉감 / 모68% 폴리에스터32%"></textarea></label>
   <div id="photoBox"></div>
