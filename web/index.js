@@ -7,6 +7,15 @@ const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType'
 const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee'];
 const toNumber = v => v === '' ? null : Number(v);
 
+/* 화면 전환: 주소의 #register로 구분한다. 새로고침(새로 시작)해도 보던 화면이 유지된다. */
+function showScreen() {
+  const register = location.hash === '#register';
+  $('home').hidden = register;
+  $('registerScreen').hidden = $('registerTools').hidden = !register;
+}
+window.addEventListener('hashchange', showScreen);
+showScreen();
+
 /* 저장: 기본값과 등록 기록(화면에는 보이지 않고 같은 상품명을 안내할 때 쓴다). 앱에서는 app.py가 파일로, 브라우저에서는 localStorage에 저장한다. */
 const keepFields = document.querySelectorAll('[data-keep]');
 let store = {};
@@ -27,6 +36,7 @@ function applyStore() {
 window.addEventListener('pywebviewready', async () => {
   store = await window.pywebview.api.load();
   applyStore();
+  $('naverBox').hidden = false;
   if (await window.pywebview.api.connection()) loadNaver();
   else $('openConnect').hidden = false;
 });
@@ -133,7 +143,10 @@ async function loadNaver() {
   const [cats, books] = await Promise.all([api.categories(), api.addresses()]);
   const failed = [cats, books].find(r => !r.ok);
   $('naverStatus').textContent = failed ? failed.message : '네이버 연결됨';
-  $('openConnect').hidden = !failed; // 연결된 동안에는 버튼을 숨긴다.
+  // 등록되어 있으면 삭제 버튼을 보인다. 연결에 실패했으면 저장된 값으로 다시 시도할 수 있게 한다.
+  $('deleteConnect').hidden = false;
+  $('openConnect').hidden = !failed;
+  $('openConnect').textContent = '다시 연결';
   if (failed) return;
   // 의류를 파는 앱이므로 패션의류를 먼저 보여 준다.
   const rank = c => c.name.startsWith('패션의류') ? 0 : 1;
@@ -400,6 +413,15 @@ $('openConnect').addEventListener('click', async () => {
   const id = await window.pywebview.api.connection();
   $('connectSaved').textContent = id ? `저장된 애플리케이션 ID: ${id}. 칸을 비워 두면 저장된 값으로 확인합니다.` : '커머스API센터의 애플리케이션 정보를 입력해 주세요.';
   $('connect').showModal();
+});
+$('deleteConnect').addEventListener('click', async () => {
+  if (!confirm('이 PC에 저장된 네이버 API 정보를 삭제할까요?\n다시 연결하려면 애플리케이션 ID와 시크릿을 새로 입력해야 합니다.\n상품등록 화면에 입력하던 내용도 지워집니다.')) return;
+  try {
+    await window.pywebview.api.disconnect();
+    location.reload();
+  } catch {
+    $('naverStatus').textContent = '네이버 API 정보를 삭제하지 못했습니다. 앱을 다시 열고 시도해 주세요.';
+  }
 });
 $('connectClose').addEventListener('click', () => $('connect').close());
 $('connect').addEventListener('close', () => { $('clientId').value = $('clientSecret').value = ''; });

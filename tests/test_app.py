@@ -1,4 +1,4 @@
-# 실행: .venv\Scripts\python -m unittest
+# 실행: .venv\Scripts\python -m unittest discover tests
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +17,9 @@ class FakeVault:
 
     def set_password(self, service, name, value):
         self.values[name] = value
+
+    def delete_password(self, service, name):
+        del self.values[name]
 
 
 class ApiTest(unittest.TestCase):
@@ -64,6 +67,17 @@ class ConnectTest(unittest.TestCase):
             self.assertFalse(self.api.connect("id", "")["ok"])
             self.assertFalse(self.api.connect()["ok"])
         issue.assert_not_called()
+
+    def test_삭제하면_ID와_시크릿과_토큰이_모두_없어진다(self):
+        self.vault.values = {"client_id": "id", "client_secret": "secret"}
+        self.api._token = "T"
+        self.api.disconnect()
+        self.api.disconnect()  # 이미 없어도 오류가 나지 않는다.
+        self.assertEqual(self.vault.values, {})
+        self.assertIsNone(self.api.connection())
+        with mock.patch("naver.get_categories") as get:
+            self.assertFalse(self.api.categories()["ok"])
+        get.assert_not_called()
 
 
 class AskTest(unittest.TestCase):

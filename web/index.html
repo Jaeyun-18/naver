@@ -11,13 +11,29 @@
 <body>
 <header>
   <h1>스마트스토어 상품 등록</h1>
-  <button class="btn" type="button" id="restart">새로 시작</button>
-  <span class="badge" id="mode">모의 등록: 네이버로 보내지 않습니다</span>
+  <div class="tools" id="registerTools" hidden>
+    <a class="btn" href="#">메인화면</a>
+    <button class="btn" type="button" id="restart">새로 시작</button>
+    <span class="badge" id="mode">모의 등록: 네이버로 보내지 않습니다</span>
+  </div>
   <span class="hint" id="naverStatus" role="status" style="margin:0 0 0 auto"></span>
-  <button class="btn" type="button" id="openConnect" hidden>네이버 연결</button>
 </header>
 
-<div class="layout">
+<main class="home" id="home">
+  <h2>메인화면</h2>
+  <div class="tiles">
+    <button class="tile" type="button" disabled>IDF MALL 검색<span class="hint">준비 중</span></button>
+    <a class="tile" href="#register">상품등록</a>
+    <button class="tile" type="button" disabled>고정 정보 수정<span class="hint">준비 중</span></button>
+  </div>
+  <div class="naver" id="naverBox" hidden>
+    <strong>네이버 API</strong>
+    <button class="btn" type="button" id="openConnect" hidden>등록</button>
+    <button class="btn" type="button" id="deleteConnect" hidden>삭제</button>
+  </div>
+</main>
+
+<div class="layout" id="registerScreen" hidden>
 <form id="form" novalidate autocomplete="off">
   <details class="section" open>
     <summary>상품 이미지</summary>
@@ -185,7 +201,7 @@
 </dialog>
 
 <dialog id="connect" aria-labelledby="connectTitle">
-  <h2 id="connectTitle">네이버 연결</h2>
+  <h2 id="connectTitle">네이버 API 등록</h2>
   <p class="hint" id="connectSaved" style="margin-bottom:12px"></p>
   <form id="connectForm" autocomplete="off">
     <label class="f"><span>애플리케이션 ID</span><input id="clientId"></label>

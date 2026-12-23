@@ -62,6 +62,13 @@ class Api:
             self._vault.set_password(SERVICE, "client_secret", client_secret)
         return {"ok": True, "message": f"네이버에 연결되었습니다. 계정: {account.get('accountId', '')}"}
 
+    def disconnect(self):
+        """이 PC에 저장된 애플리케이션 ID와 시크릿을 지운다."""
+        self._token = None
+        for name in ("client_secret", "client_id"):
+            if self._vault.get_password(SERVICE, name) is not None:
+                self._vault.delete_password(SERVICE, name)
+
     def categories(self):
         return self._ask(naver.get_categories)
 
@@ -116,6 +123,6 @@ class Api:
 
 if __name__ == "__main__":
     api = Api(Path(os.environ["APPDATA"]) / "naver-register" / "data.json")
-    webview.create_window("스마트스토어 상품 등록", (HERE / "index.html").as_uri(), js_api=api,
+    webview.create_window("스마트스토어 상품 등록", (HERE / "web" / "index.html").as_uri(), js_api=api,
                           width=1400, height=900, min_size=(800, 600))
     webview.start()

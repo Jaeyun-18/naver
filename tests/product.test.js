@@ -1,7 +1,7 @@
 // 실행: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('./product.js');
+const { suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
 
 const urlOf = img => `https://example.test/${img.name}`;
 

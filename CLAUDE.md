@@ -44,7 +44,7 @@
 - 네이버에 연결되지 않았으면 모의 등록만 한다. 연결되면 확인 창에서 승인했을 때 실제로 등록하고, 항상 전시 중지(`SUSPENSION`)로만 올린다. `app.py`의 `register`가 이 상태를 고정한다.
 - 애플리케이션 시크릿과 토큰을 코드, 로그, HTML, Git, 채팅에 남기지 않는다. 시크릿은 Windows 자격 증명 관리자에 저장한다.
 - 네이버 API 호출은 화면(HTML)이 아니라 앱의 백엔드 코드에서만 한다.
-- 네이버가 등록을 거절하면 그 조건을 `product.js`의 `validate`에 추가하고, 같은 조건의 테스트를 남긴다.
+- 네이버가 등록을 거절하면 그 조건을 `web/product.js`의 `validate`에 추가하고, 같은 조건의 테스트를 남긴다.
 - 등록 요청의 응답을 받지 못했으면 자동으로 재시도하지 않는다. 중복 등록될 수 있으므로 등록 여부부터 확인한다.
 
 ## 네이버 커머스API
@@ -60,18 +60,18 @@
 
 ## 현재 구조
 
-- `index.html`: 입력 폼, 등록 확인 창, 네이버 연결 창의 구성. 화면에서 직접 나가는 외부 요청은 막혀 있고, 통신은 `app.py`를 거친다.
-- `index.css`: `index.html`의 모양
-- `index.js`: `index.html`의 동작. 입력 읽기, 저장, 옵션과 사진, 오류 표시, 등록, 네이버 연결
-- `preview.html`: 상품 페이지 미리보기. `index.html` 안에 iframe으로 표시되고, 입력값을 메시지(`postMessage`)로 받아 그린다.
-- `product.js`: 옵션 조합, 입력 검사(`validate`), 상세설명(`buildDetail`), 전송 내용 생성(`buildPayload`)
-- `product.test.js`: 위 계산의 테스트. `node --test`로 실행한다.
+- `web/index.html`: 메인화면, 입력 폼, 등록 확인 창, 네이버 연결 창의 구성. 화면에서 직접 나가는 외부 요청은 막혀 있고, 통신은 `app.py`를 거친다.
+- `web/index.css`: `index.html`의 모양
+- `web/index.js`: `index.html`의 동작. 화면 전환(`#register`), 입력 읽기, 저장, 옵션과 사진, 오류 표시, 등록, 네이버 연결
+- `web/preview.html`: 상품 페이지 미리보기. `index.html` 안에 iframe으로 표시되고, 입력값을 메시지(`postMessage`)로 받아 그린다.
+- `web/product.js`: 옵션 조합, 입력 검사(`validate`), 상세설명(`buildDetail`), 전송 내용 생성(`buildPayload`)
+- `tests/product.test.js`: 위 계산의 테스트. `node --test`로 실행한다.
 - `app.py`: `index.html`을 Windows 창으로 띄우고, 기본값과 기록을 `%APPDATA%\naver-register\data.json`에 저장한다.
 - `naver.py`: 서명, 토큰 발급, 카테고리·주소록·속성 조회, 사진 업로드, 상품 등록, 오류 설명. 애플리케이션 ID와 시크릿은 `app.py`가 자격 증명 관리자(`naver-register`)에 저장한다.
-- `test_app.py`, `test_naver.py`: 저장과 네이버 연결 테스트. `.venv\Scripts\python -m unittest`로 실행한다.
+- `tests/test_app.py`, `tests/test_naver.py`: 저장과 네이버 연결 테스트. `.venv\Scripts\python -m unittest discover tests`로 실행한다.
 - 앱 실행: `.venv\Scripts\python app.py`
 - exe 만들기 (결과는 `dist\naver-register`, 화면이나 코드를 바꾸면 다시 만든다):
-  `.venv\Scripts\pyinstaller --noconfirm --clean --windowed --onedir --name naver-register --specpath build --add-data "%CD%\index.html;." --add-data "%CD%\index.css;." --add-data "%CD%\index.js;." --add-data "%CD%\preview.html;." --add-data "%CD%\product.js;." app.py` (명령 프롬프트 기준. PowerShell에서는 `%CD%` 대신 `$PWD`)
+  `.venv\Scripts\pyinstaller --noconfirm --clean --windowed --onedir --name naver-register --specpath build --add-data "%CD%\web;web" app.py` (명령 프롬프트 기준. PowerShell에서는 `%CD%` 대신 `$PWD`)
 
 ## 기술과 코드 규칙
 
