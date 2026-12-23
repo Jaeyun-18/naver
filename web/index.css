@@ -51,6 +51,7 @@ textarea { min-height:72px; resize:vertical; }
 .grid th { white-space:nowrap; }
 .grid input:not([type=checkbox]) { min-width:64px; min-height:34px; }
 .grid input[type=checkbox] { width:20px; height:20px; }
+.dot { display:block; width:24px; height:24px; border:1px solid var(--line); border-radius:50%; }
 .thumbs { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
 .thumbs span { position:relative; }
 .thumbs img { width:64px; height:64px; object-fit:cover; border-radius:4px; display:block; }

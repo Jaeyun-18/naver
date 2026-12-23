@@ -34,6 +34,41 @@ function combosOf(p) {
   })));
 }
 
+// 네이버 색상 목록에 같은 이름이 없는 색상
+const NEAR_COLORS = {
+  라이트블루: '스카이블루', 크림: '아이보리', 에크루: '아이보리', 오트밀: '베이지', 라떼: '베이지', 누가: '베이지', 와인: '버건디', 토프: '브라운', 세피아: '브라운',
+  코코아: '브라운', 커피: '브라운', 브릭: '브라운', 러스트: '브라운', 머스타드: '옐로우', 버터: '옐로우', 올리브: '카키', 인디고: '네이비', 코랄: '오렌지', 피치: '오렌지', 마젠타: '핫핑크',
+};
+// 'DB(다크베이지)' -> 베이지. 뒤에 나오는 색이 바탕색이다. 찾지 못하면 직접 고른다.
+function nearColor(label, values) {
+  const text = label.match(/\((.+)\)/)?.[1] ?? label;
+  const find = word => values.find(v => v.name === word);
+  if (NEAR_COLORS[text]) return find(NEAR_COLORS[text]);
+  const end = v => text.lastIndexOf(v.name) + v.name.length;
+  return values.filter(v => text.includes(v.name)).sort((a, b) => end(b) - end(a) || b.name.length - a.name.length)[0]
+    ?? find(NEAR_COLORS[Object.keys(NEAR_COLORS).find(word => text.includes(word))]);
+}
+// 동그라미의 배경. 네이버는 화이트, 투명, 멀티를 색상 코드가 아닌 이름으로 준다.
+const dotColor = v => ({
+  'color-type-white': '#fff', 'color-type-trans': 'repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 / 10px 10px',
+  'color-type-multi': 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)',
+})[v?.color] ?? v?.color ?? 'none';
+// 표준형 옵션(색상 동그라미, 사이즈 버튼)으로 보낼 값. 보낼 수 없으면 이유(reason)를 주고, 조합형(선택 상자)으로 보낸다.
+function standardOptions(p) {
+  if (!p.standard) return { reason: p.categoryName ? '이 카테고리는 네이버가 색상 동그라미를 지원하지 않습니다.' : '네이버에 연결하고 카테고리를 골라야 합니다.' };
+  if (!p.colors.length || !p.sizes.length) return { reason: '색상과 사이즈가 모두 있어야 합니다.' };
+  if (combosOf(p).some(c => c.usable && c.price)) return { reason: '추가 금액이 있는 옵션은 색상 동그라미로 보낼 수 없습니다.' };
+  const palette = p.standard.find(g => g.name === '색상')?.values ?? [];
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase(); // FREE와 Free
+  const group = p.standard.find(g => g.name === '사이즈' && p.sizes.every(s => g.values.some(v => same(v.name, s))));
+  if (!group || !palette.length) return { reason: '네이버 사이즈 목록에 없는 사이즈가 있습니다.' };
+  return {
+    palette,
+    colors: p.colors.map(c => palette.find(v => v.id === p.naverColors[c]) ?? nearColor(c, palette)),
+    sizes: p.sizes.map(s => group.values.find(v => same(v.name, s))),
+  };
+}
+
 function finalPrice(p) {
   if (p.discountType === 'WON') return p.salePrice - p.discountValue;
   if (p.discountType === 'PERCENT') return p.salePrice - Math.floor(p.salePrice * p.discountValue / 100);
@@ -139,6 +174,7 @@ function validate(p) {
   }
   need(!combos.length || combos.some(c => c.usable && c.price === 0 && c.stock >= 1), 'combo-0-price',
     '추가 금액이 0원이고 재고가 1개 이상인 판매 옵션이 하나는 있어야 합니다.');
+  standardOptions(p).colors?.forEach((v, i) => need(v, `naverColor-${i}`, `${p.colors[i]}: 상품 페이지에 보일 색상을 골라 주세요.`));
   const [low, high] = priceOk ? optionPriceRange(p.salePrice) : [];
   combos.forEach((c, i) => {
     const label = [c.color, c.size].filter(Boolean).join(' / ');
@@ -204,6 +240,8 @@ function validate(p) {
 
 // 네이버가 알려 준 항목 이름을 화면의 입력칸과 연결한다.
 const NAVER_FIELDS = [
+  [/standardOption/, () => 'naverColor-0'],
+  [/optionStandards\[(\d+)\]/, m => `combo-${m[1]}-stock`],
   [/optionCombinations\[(\d+)\]\.stockQuantity/, m => `combo-${m[1]}-stock`],
   [/optionCombinations\[(\d+)\]\.optionName/, () => 'colorInput'],
   [/optionCombinations\[(\d+)\]/, m => `combo-${m[1]}-price`],
@@ -282,6 +320,8 @@ function buildDetail(p, urlOf) {
 function buildPayload(p, urlOf) {
   const combos = combosOf(p);
   const groups = [p.colors.length && '색상', p.sizes.length && '사이즈'].filter(Boolean);
+  const standard = standardOptions(p);
+  const attribute = (v, name) => ({ attributeId: v.attributeId, attributeValueId: v.id, attributeValueName: name });
   const deliveryFee = { deliveryFeeType: p.deliveryFeeType };
   if (p.deliveryFeeType !== 'FREE') Object.assign(deliveryFee, { baseFee: p.baseFee, deliveryFeePayType: 'PREPAID' });
   if (p.deliveryFeeType === 'CONDITIONAL_FREE') deliveryFee.freeConditionalAmount = p.freeOver;
@@ -320,7 +360,14 @@ function buildPayload(p, urlOf) {
       manufactureDefineNo: p.styleNo,
       afterServiceInfo: { afterServiceTelephoneNumber: p.asPhone, afterServiceGuideContent: p.asGuide },
       originAreaInfo,
-      optionInfo: {
+      optionInfo: !standard.reason ? {
+        standardOptionGroups: [
+          { groupName: '색상', standardOptionAttributes: standard.colors.map((v, i) => attribute(v, p.colors[i])) },
+          { groupName: '사이즈', standardOptionAttributes: standard.sizes.map(v => attribute(v, v.name)) },
+        ],
+        optionStandards: combos.map(c => ({ optionName1: c.color, optionName2: standard.sizes[p.sizes.indexOf(c.size)].name, stockQuantity: c.stock ?? 0, usable: c.usable })),
+        useStockManagement: true,
+      } : {
         optionCombinationSortType: 'CREATE',
         optionCombinationGroupNames: Object.fromEntries(groups.map((g, i) => [`optionGroupName${i + 1}`, g])),
         optionCombinations: combos.map(c => ({
@@ -368,5 +415,5 @@ function buildPayload(p, urlOf) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { materialText, matchMaterials, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
+  module.exports = { materialText, matchMaterials, nearColor, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
 }

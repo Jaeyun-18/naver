@@ -127,7 +127,19 @@ BLOCKED = {"KC_CERTIFICATION": "KC 인증", "CHILD_CERTIFICATION": "어린이제
 
 def get_category(token, category_id):
     kinds = get(token, f"/v1/categories/{category_id}").get("exceptionalCategories") or []
-    return {"blocked": ", ".join(BLOCKED[k] for k in kinds if k in BLOCKED), "attributes": get_attributes(token, category_id)}
+    return {"blocked": ", ".join(BLOCKED[k] for k in kinds if k in BLOCKED), "attributes": get_attributes(token, category_id),
+            "standard": get_standard_options(token, category_id)}
+
+
+def get_standard_options(token, category_id):
+    """색상 동그라미와 사이즈 버튼으로 나오는 표준형 옵션에서 고를 수 있는 값. 지원하지 않는 카테고리는 None."""
+    data = get(token, "/v1/options/standard-options", categoryId=category_id)
+    if not data.get("useStandardOption"):
+        return None
+    # 사이즈는 공통, 미국, 유럽 등 여러 묶음이 있다. 44, 55, 66이 있는 공통을 먼저 쓴다.
+    groups = sorted(data["standardOptionCategoryGroups"], key=lambda g: g["attributeName"] != "사이즈(공통)")
+    return [{"name": g["groupName"], "values": [{"attributeId": v["attributeId"], "id": v["attributeValueId"], "name": v["attributeValueName"],
+                                                 "color": v.get("attributeColorCode")} for v in g["standardOptionAttributes"]]} for g in groups]
 
 
 def get_attributes(token, category_id):

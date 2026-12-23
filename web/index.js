@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), percents: Object.create(null), excluded: Object.create(null), mallMaterials: null, moreMaterials: [], attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
+const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), percents: Object.create(null), excluded: Object.create(null), mallMaterials: null, moreMaterials: [], standard: null, naverColors: Object.create(null), attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
 let categories = []; // 네이버에서 받은 카테고리. 비어 있으면 연결 전이다.
 const CATEGORY_ROOT = '패션의류>여성의류>'; // 화면에 고정해 보여 주는 부분. 이 아래만 고를 수 있다.
 const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType', 'deliveryCompany', 'deliveryFeeType', 'material', 'sizeNote',
@@ -139,7 +139,18 @@ function update() {
   $('materialResult').textContent = materialsOf(p) ? materialText(p) : '';
   const price = finalPrice(p);
   $('priceResult').textContent = p.discountType !== 'NONE' && p.salePrice && p.discountValue > 0 && price > 0 ? `할인된 가격: ${won(price)}` : '';
+  const standard = standardOptions(p);
+  $('optionStyle').textContent = standard.reason ? `상품 페이지에 선택 상자로 나옵니다. ${standard.reason}` : '상품 페이지에 색상 동그라미와 사이즈 버튼으로 나옵니다. 색상마다 보일 동그라미를 확인해 주세요. 이름은 위에 쓴 대로 나옵니다.';
+  renderNaverColors(standard);
   renderPreview(p);
+}
+// 입력할 때마다 불리므로, 달라졌을 때만 다시 그려 고르던 칸을 잃지 않게 한다.
+let naverColorsHtml = '';
+function renderNaverColors({ palette, colors }) {
+  const html = !palette ? '' : `<table class="grid"><tr><th>색상</th><th>동그라미</th><th>네이버 색상</th></tr>${colors.map((v, i) =>
+    `<tr><td>${esc(state.colors[i])}</td><td><span class="dot" style="background:${esc(dotColor(v))}"></span></td><td><select id="naverColor-${i}" data-naver-color="${i}" aria-label="${esc(state.colors[i])}의 네이버 색상">
+      <option value="">선택해 주세요</option>${palette.map(o => `<option value="${o.id}" ${o === v ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></td></tr>`).join('')}</table>`;
+  if (html !== naverColorsHtml) $('naverColors').innerHTML = naverColorsHtml = html;
 }
 
 /* 네이버에서 받은 목록: 카테고리, 출고지·반품지, 상품 속성 */
@@ -174,6 +185,7 @@ async function loadAttributes() {
   const { categoryId, categoryName } = readForm();
   const chosen = new Set(state.attributes.flatMap(a => a.values.filter(v => v.selected).map(v => v.id)));
   state.attributes = [];
+  state.standard = null;
   state.categoryBlocked = null;
   let hint = '카테고리를 고르면 속성이 나옵니다.';
   if (categoryName) {
@@ -182,6 +194,7 @@ async function loadAttributes() {
     if ($('categoryId').value.trim() !== categoryId) return; // 그사이 다른 카테고리를 골랐다.
     if (result.ok) {
       state.attributes = result.data.attributes;
+      state.standard = result.data.standard;
       state.categoryBlocked = result.data.blocked;
       state.attributes.forEach(a => a.values.forEach(v => { v.selected = chosen.has(v.id); }));
       applyMallMaterials();
@@ -268,7 +281,7 @@ async function pickMall() {
   } finally { form.inert = false; }
   const take = list => list.map(path => images[path]).filter(Boolean);
   Object.assign(state, {
-    mainImage: images[m.mainImage] ?? null, extraImages: take(m.extraImages), colors: m.colors.map(c => c.name), sizes: m.sizes, combos: {},
+    mainImage: images[m.mainImage] ?? null, extraImages: take(m.extraImages), colors: m.colors.map(c => c.name), sizes: m.sizes, combos: {}, naverColors: Object.create(null),
     measures: Object.create(null), photos: Object.assign(Object.create(null), Object.fromEntries(m.colors.map(c => [c.name, take(c.photos)]))),
     percents: Object.create(null), excluded: Object.create(null), mallMaterials: m.materials, moreMaterials: [],
   });
@@ -328,6 +341,7 @@ $('form').addEventListener('input', e => {
   }
   if (d.use) state.excluded[materialsOf(state)[d.use].name] = !el.checked;
   if (d.material) state.percents[materialsOf(state)[d.material].name] = toNumber(el.value);
+  if (d.naverColor) state.naverColors[state.colors[d.naverColor]] = Number(el.value);
   if (d.measure) {
     const size = measuredSizes(state)[d.i];
     state.measures[size] = { ...state.measures[size], [d.measure]: toNumber(el.value) };

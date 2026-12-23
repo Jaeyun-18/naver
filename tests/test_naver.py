@@ -86,7 +86,18 @@ class NaverTest(unittest.TestCase):
     def test_앱에서_등록할_수_없는_카테고리를_알려_준다(self):
         for kinds, expected in ((["SAFE_CRITERION", "MANUFACTURE_DEFINE_NO"], ""), (["KC_CERTIFICATION"], "KC 인증"), (None, "")):
             with mock.patch("naver.get", return_value={"exceptionalCategories": kinds}), mock.patch("naver.get_attributes", return_value=[]):
-                self.assertEqual(naver.get_category("T", "5"), {"blocked": expected, "attributes": []})
+                self.assertEqual(naver.get_category("T", "5"), {"blocked": expected, "attributes": [], "standard": None})
+
+    def test_표준형_옵션은_공통_사이즈를_먼저_두고_화면에서_쓰는_값만_준다(self):
+        size = lambda name, no: {"attributeName": name, "groupName": "사이즈", "standardOptionAttributes": [{"attributeId": no, "attributeValueId": no * 10, "attributeValueName": "55"}]}
+        color = {"attributeName": "색상", "groupName": "색상", "standardOptionAttributes": [{"attributeId": 3, "attributeValueId": 30, "attributeValueName": "레드", "attributeColorCode": "#FF0000"}]}
+        with mock.patch("naver.get", return_value={"useStandardOption": True, "standardOptionCategoryGroups": [size("사이즈(미국)", 1), size("사이즈(공통)", 2), color]}):
+            self.assertEqual(naver.get_standard_options("T", "5"), [
+                {"name": "사이즈", "values": [{"attributeId": 2, "id": 20, "name": "55", "color": None}]},
+                {"name": "사이즈", "values": [{"attributeId": 1, "id": 10, "name": "55", "color": None}]},
+                {"name": "색상", "values": [{"attributeId": 3, "id": 30, "name": "레드", "color": "#FF0000"}]}])
+        with mock.patch("naver.get", return_value={"useStandardOption": False}):
+            self.assertIsNone(naver.get_standard_options("T", "5"))
 
     def test_속성이_없는_카테고리는_빈_목록이다(self):
         with mock.patch("naver.get", side_effect=naver.NaverError("없음", "NOT_FOUND")):

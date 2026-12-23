@@ -31,6 +31,13 @@
   .p-block { border-top:1px solid var(--line); margin-top:16px; padding-top:16px; }
   .p-block p { margin:0 0 4px; }
   .p-block select { margin-bottom:8px; }
+  .picks { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 14px; }
+  .picks button { cursor:pointer; }
+  .picks button:disabled { opacity:.3; cursor:not-allowed; }
+  .pick-color { width:30px; height:30px; padding:0; border:1px solid #d9dde4; border-radius:50%; }
+  .pick-color[aria-pressed=true] { outline:2px solid #1d2129; outline-offset:2px; }
+  .pick-size { min-width:54px; min-height:34px; border:1px solid #d9dde4; border-radius:6px; background:#fff; }
+  .pick-size[aria-pressed=true] { border-color:#1d2129; font-weight:700; }
   .page h3 { font-size:16px; margin:40px 0 10px; }
   .info { width:100%; border-collapse:collapse; table-layout:fixed; border-top:1px solid var(--ink); }
   .info th, .info td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; font-weight:400; overflow-wrap:anywhere; white-space:pre-line; }
@@ -63,9 +70,37 @@ function sizeOptions(p, color) {
     `<option ${c.stock === 0 ? 'disabled' : ''}>${esc(c.size)}${priceTag(c.price)}${c.stock === 0 ? ' (품절)' : ''}</option>`).join('');
 }
 const priceTag = n => n ? ` (${n > 0 ? '+' : ''}${won(n)})` : '';
+// 표준형 옵션: 색상 동그라미와 사이즈 버튼. 고른 값은 다시 그려도 유지한다.
+let picked = {};
+function optionButtons(p, combos, { colors, sizes }) {
+  const inStock = (color, size) => combos.some(c => (!color || c.color === color) && (!size || c.size === size) && c.stock !== 0);
+  if (!p.colors.includes(picked.color)) picked.color = null;
+  if (!p.sizes.includes(picked.size)) picked.size = null;
+  const button = (kind, value, label, style = '') => `<button type="button" class="pick-${kind}" data-pick="${kind}" data-value="${esc(value)}" aria-pressed="${picked[kind] === value}"
+    aria-label="${esc(value)}" title="${esc(value)}" ${style} ${(kind === 'color' ? inStock(value) : inStock(picked.color, value)) ? '' : 'disabled'}>${label}</button>`;
+  const colorRow = !p.colors.length ? '' : `<p>색상${picked.color ? ` : ${esc(picked.color)}` : ' 선택'}</p><div class="picks">${p.colors.map((c, i) => combos.some(x => x.color === c) ? button('color', c, '', `style="background:${esc(dotColor(colors[i]))}"`) : '').join('')}</div>`;
+  const sizeRow = !p.sizes.length ? '' : `<p>사이즈${picked.size ? ` : ${esc(picked.size)}` : ' 선택'}</p><div class="picks">${p.sizes.map((s, i) => combos.some(x => x.size === s) ? button('size', s, esc(sizes[i].name)) : '').join('')}</div>`;
+  return colorRow + sizeRow;
+}
+// 카테고리를 고르기 전에 쓰는 네이버의 색상 목록 (여성의류 공통)
+const PALETTE = {
+  레드: '#FF0000', 버건디: '#A62C54', 오렌지: '#FFA500', 골드: '#FFD700', 옐로우: '#FFFF00', 라임: '#AAF543', 그린: '#36B401',
+  카키: '#71842F', 민트: '#71ECDC', 스카이블루: '#87CEEB', 블루: '#0000FF', 네이비: '#000080', 퍼플: '#800080', 바이올렛: '#8865E0',
+  핑크: '#FFC0CB', 핫핑크: '#F7027C', 베이지: '#F4D6A1', 카멜: '#D6855A', 브라운: '#8B4513', 화이트: 'color-type-white', 아이보리: '#F2EFDE',
+  실버: '#C0C0C0', 그레이: '#808080', 차콜: '#4A515F', 블랙: '#000000', 투명: 'color-type-trans', 멀티: 'color-type-multi',
+};
+// 카테고리나 색상·사이즈 중 한쪽을 아직 넣지 않은 동안에도 등록될 모양으로 보여 준다.
+function previewOptions(p) {
+  const sizes = p.sizes.length ? p.sizes : ['Free'];
+  const sample = [{ name: '색상', values: Object.entries(PALETTE).map(([name, color]) => ({ id: name, name, color })) }, { name: '사이즈', values: sizes.map(name => ({ name })) }];
+  if (combosOf(p).some(c => c.usable && c.price)) return { reason: '추가 금액' };
+  return standardOptions({ ...p, sizes, colors: p.colors.length ? p.colors : ['블랙'], standard: p.categoryBlocked === null ? sample : p.standard }); // null이면 카테고리 확인 전
+}
 function optionSelects(p) {
   const combos = combosOf(p).filter(c => c.usable);
   if (!combos.length) return '<p class="hint">색상과 사이즈를 추가하면 여기에 표시됩니다.</p>';
+  const standard = previewOptions(p);
+  if (!standard.reason) return optionButtons(p, combos, standard);
   if (!p.colors.length) return `<select aria-label="사이즈 옵션"><option>사이즈</option>${sizeOptions(p, null)}</select>`;
   const colors = p.colors.filter(c => combos.some(x => x.color === c));
   const list = colors.map(c => {
@@ -141,6 +176,12 @@ $('page').addEventListener('click', e => {
   if (e.target.closest('a')) e.preventDefault(); // 미리보기의 링크를 눌러 앱 화면이 바뀌지 않게 한다.
   const el = e.target.closest('[data-shot]');
   if (el) { shot = Number(el.dataset.shot); renderPreview(product); }
+  const pick = e.target.closest('[data-pick]')?.dataset;
+  if (pick) {
+    picked[pick.pick] = picked[pick.pick] === pick.value ? null : pick.value;
+    renderPreview(product);
+    [...document.querySelectorAll('[data-pick]')].find(b => b.dataset.pick === pick.pick && b.dataset.value === pick.value)?.focus();
+  }
 });
 $('page').addEventListener('change', e => {
   if (e.target.id !== 'pColor' || !$('pSize')) return;

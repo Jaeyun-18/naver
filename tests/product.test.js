@@ -1,7 +1,7 @@
 // 실행: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { materialText, matchMaterials, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
+const { materialText, matchMaterials, nearColor, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
 
 const urlOf = img => `https://example.test/${img.name}`;
 
@@ -17,7 +17,7 @@ function sample(overrides = {}) {
     storeNote: '더 보기', storeName: '우리 스토어', storeIntro: '여성복', storeLink: 'https://smartstore.naver.com/test', deliveryNote: '배송글', returnNote: '환불글', inquiryNote: '문의글',
     noticeMaterial: '상품상세참조', noticeColor: '상품상세참조', noticeSize: '상품상세참조', noticeManufacturer: '상품상세참조', manufacturer: '제조사',
     caution: '상품상세참조', packDate: '상품상세참조', warranty: '상품상세참조', director: '상품상세참조', originCode: '00', originText: '', asPhone: '02-0000-0000', asGuide: '전화 문의',
-    connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [], percents: {}, excluded: {}, moreMaterials: [],
+    connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [], percents: {}, excluded: {}, moreMaterials: [], standard: null, naverColors: {},
     ...overrides,
   };
   if (!overrides.combos) for (const c of combosOf(p)) p.combos[comboKey(c.color, c.size)] = { stock: 5 };
@@ -280,4 +280,44 @@ test('IDF MALL의 소재는 비율이 높은 것부터 최대 개수만 고르�
   const p = sample({ percents, moreMaterials: more, attributes: [{ ...attribute, values: values.map(v => ({ ...v, selected: selected.includes(v.name) })) }] });
   assert.equal(materialText(p), '겉감 / 울/모55% 폴리에스테르41% 레이온/인견3% 금속섬유1%');
   assert.deepEqual(validate(p), []);
+});
+
+// 네이버의 카테고리별 표준형 옵션 조회에서 받는 값과 같은 형태
+const palette = ['레드', '버건디', '블루', '스카이블루', '핑크', '핫핑크', '베이지', '카멜', '브라운', '아이보리', '그레이', '차콜', '블랙'].map((name, i) => ({ attributeId: 1, id: 100 + i, name, color: '#000000' }));
+const standard = [{ name: '사이즈', values: ['Free', '44', '55', '66', '77'].map((name, i) => ({ attributeId: 2, id: 200 + i, name })) },
+  { name: '사이즈', values: ['26', '27'].map((name, i) => ({ attributeId: 3, id: 300 + i, name })) }, { name: '색상', values: palette }];
+
+test('색상과 사이즈를 표준형 옵션으로 보내고, 색상 이름은 입력한 대로 쓴다', () => {
+  const p = sample({ standard, colors: ['CH(차콜)', 'IV(아이보리)'], sizes: ['55', '66'], naverColors: { 'IV(아이보리)': 106 } });
+  p.combos[comboKey('IV(아이보리)', '66')] = { stock: 0, usable: false };
+  assert.deepEqual(validate(p), []);
+  assert.deepEqual(buildPayload(p, urlOf).originProduct.detailAttribute.optionInfo, {
+    standardOptionGroups: [
+      { groupName: '색상', standardOptionAttributes: [{ attributeId: 1, attributeValueId: 111, attributeValueName: 'CH(차콜)' }, { attributeId: 1, attributeValueId: 106, attributeValueName: 'IV(아이보리)' }] },
+      { groupName: '사이즈', standardOptionAttributes: [{ attributeId: 2, attributeValueId: 202, attributeValueName: '55' }, { attributeId: 2, attributeValueId: 203, attributeValueName: '66' }] },
+    ],
+    optionStandards: [
+      { optionName1: 'CH(차콜)', optionName2: '55', stockQuantity: 5, usable: true }, { optionName1: 'CH(차콜)', optionName2: '66', stockQuantity: 5, usable: true },
+      { optionName1: 'IV(아이보리)', optionName2: '55', stockQuantity: 5, usable: true }, { optionName1: 'IV(아이보리)', optionName2: '66', stockQuantity: 0, usable: false },
+    ],
+    useStockManagement: true,
+  });
+});
+
+test('표준형으로 보낼 수 없는 옵션은 조합형으로 보낸다', () => {
+  const info = p => buildPayload(p, urlOf).originProduct.detailAttribute.optionInfo;
+  const priced = sample({ standard });
+  priced.combos[comboKey('BK(블랙)', '77')] = { stock: 5, price: 1000 };
+  for (const p of [priced, sample(), sample({ standard, sizes: ['55', '특대'] }), sample({ standard, sizes: [] }), sample({ standard, colors: [] })]) {
+    assert.ok(info(p).optionCombinations && !info(p).optionStandards);
+  }
+  assert.equal(info(sample({ standard, sizes: ['26', '27'] })).standardOptionGroups[1].standardOptionAttributes[0].attributeId, 3);
+  assert.equal(info(sample({ standard, sizes: ['FREE'] })).optionStandards[0].optionName2, 'Free');
+});
+
+test('색상 이름에서 네이버 색상을 고르고, 모르면 직접 고르게 한다', () => {
+  const near = label => nearColor(label, palette)?.name;
+  assert.deepEqual(['BK(블랙)', 'DB(다크베이지)', 'CG(카멜베이지)', 'LL(라이트블루)', 'HP(핫핑크)', 'WI(와인)', 'CR(크림)', '블랙', 'MU(멀티)'].map(near),
+    ['블랙', '베이지', '베이지', '스카이블루', '핫핑크', '버건디', '아이보리', '블랙', undefined]);
+  assert.deepEqual(fields(sample({ standard, colors: ['MU(멀티)', 'BK(블랙)'] })), ['naverColor-0']);
 });
