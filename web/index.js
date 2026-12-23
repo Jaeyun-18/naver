@@ -4,14 +4,19 @@ let categories = []; // 네이버에서 받은 카테고리. 비어 있으면 �
 const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType', 'deliveryCompany', 'deliveryFeeType', 'material', 'sizeNote',
   'deliveryNote', 'returnNote', 'inquiryNote', 'storeNote', 'storeName', 'storeIntro', 'storeLink', 'noticeMaterial', 'noticeColor', 'noticeSize', 'noticeManufacturer', 'manufacturer', 'packDate', 'caution', 'warranty', 'director',
   'originCode', 'originText', 'asPhone', 'asGuide', 'releaseAddress', 'refundAddress'];
-const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee'];
+const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee', 'islandFee'];
 const toNumber = v => v === '' ? null : Number(v);
 
-/* 화면 전환: 주소의 #register로 구분한다. 새로고침(새로 시작)해도 보던 화면이 유지된다. */
+/* 화면 전환: 주소의 #register, #fixed로 구분한다. 새로고침(새로 시작)해도 보던 화면이 유지된다.
+   data-on에 적힌 화면에서만 그 부분을 보인다. 상품등록과 고정 정보 수정은 같은 폼과 미리보기를 쓴다. */
+let screenName = '';
 function showScreen() {
-  const register = location.hash === '#register';
-  $('home').hidden = register;
-  $('registerScreen').hidden = $('registerTools').hidden = !register;
+  const next = { '#register': 'register', '#fixed': 'fixed' }[location.hash] ?? 'home';
+  if (next === screenName) return;
+  screenName = next;
+  document.querySelectorAll('[data-on]').forEach(el => { el.hidden = !el.dataset.on.split(' ').includes(next); });
+  $('saveResult').textContent = '';
+  $('form').scrollTop = 0;
 }
 window.addEventListener('hashchange', showScreen);
 showScreen();
@@ -44,6 +49,10 @@ window.addEventListener('pywebviewready', async () => {
 // 아직 목록을 받지 못한 출고지·반품지는 빈 값으로 덮어쓰지 않는다.
 const saveDefaults = () => save('defaults', Object.fromEntries([...keepFields].map(k =>
   [k.id, k.tagName === 'SELECT' && !k.options.length ? store.defaults?.[k.id] : k.value])));
+
+async function saveFixed() {
+  $('saveResult').textContent = await saveDefaults() ? '저장했습니다.' : '저장하지 못했습니다. 앱을 다시 열고 시도해 주세요.';
+}
 
 /* 입력 읽기 */
 function readForm() {
@@ -205,6 +214,7 @@ function limitChecks(i) {
 }
 
 /* 오류 표시 */
+const isFixed = id => $(id)?.closest('.section')?.dataset.on === 'fixed';
 // 접어 둔 구역 안의 칸은 보이지 않으므로 펼친다.
 function openSection(id) {
   const section = $(id)?.closest('.section');
@@ -218,7 +228,7 @@ function showErrors(errors) {
   });
   $('errors').hidden = !errors.length;
   $('errors').innerHTML = errors.length ? `<strong>고칠 항목 ${errors.length}개</strong><ul>${errors.map(e =>
-    `<li><button type="button" data-goto="${e.field}">${esc(e.msg)}</button></li>`).join('')}</ul>` : '';
+    `<li><button type="button" data-goto="${e.field}">${esc(e.msg)}${isFixed(e.field) ? ' (고정 정보 수정)' : ''}</button></li>`).join('')}</ul>` : '';
 }
 
 /* 이벤트 */
@@ -250,7 +260,7 @@ $('form').addEventListener('change', async e => {
   const el = e.target;
   if ('auto' in el.dataset) update();
   if (el.id === 'categoryId' && categories.length) loadAttributes();
-  if ('keep' in el.dataset) saveDefaults();
+  if ('keep' in el.dataset) saveFixed();
   if (el.type !== 'file' || !el.files.length) return;
   const color = state.colors[el.dataset.photo];
   const images = await readImages(el);
@@ -292,11 +302,13 @@ $('form').addEventListener('click', e => {
     update();
     loadAttributes();
   }
+  if (isFixed(d.goto)) { location.hash = 'fixed'; showScreen(); }
   if (d.goto) { openSection(d.goto); $(d.goto)?.focus(); $(d.goto)?.scrollIntoView({ block: 'center' }); }
+  if (el.id === 'saveFixed') saveFixed();
   if (el.id === 'newProduct') location.reload();
 });
 $('restart').addEventListener('click', () => {
-  if (confirm('입력한 내용을 지우고 처음부터 다시 시작할까요?\n저장된 기본값(배송, 안내 글 등)은 그대로 남습니다.')) location.reload();
+  if (confirm('입력한 내용을 지우고 처음부터 다시 시작할까요?\n고정 정보는 그대로 남습니다.')) location.reload();
 });
 $('fillStock').addEventListener('click', () => {
   const stock = toNumber($('bulkStock').value);

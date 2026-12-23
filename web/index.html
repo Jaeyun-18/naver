@@ -11,20 +11,21 @@
 <body>
 <header>
   <h1>스마트스토어 상품 등록</h1>
-  <div class="tools" id="registerTools" hidden>
-    <a class="btn" href="#">메인화면</a>
+  <a class="btn" href="#" data-on="register fixed" hidden>메인화면</a>
+  <a class="btn" href="#register" data-on="fixed" hidden>상품등록</a>
+  <div class="tools" data-on="register" hidden>
     <button class="btn" type="button" id="restart">새로 시작</button>
     <span class="badge" id="mode">모의 등록: 네이버로 보내지 않습니다</span>
   </div>
   <span class="hint" id="naverStatus" role="status" style="margin:0 0 0 auto"></span>
 </header>
 
-<main class="home" id="home">
+<main class="home" data-on="home">
   <h2>메인화면</h2>
   <div class="tiles">
     <button class="tile" type="button" disabled>IDF MALL 검색<span class="hint">준비 중</span></button>
     <a class="tile" href="#register">상품등록</a>
-    <button class="tile" type="button" disabled>고정 정보 수정<span class="hint">준비 중</span></button>
+    <a class="tile" href="#fixed">고정 정보 수정</a>
   </div>
   <div class="naver" id="naverBox" hidden>
     <strong>네이버 API</strong>
@@ -33,9 +34,16 @@
   </div>
 </main>
 
-<div class="layout" id="registerScreen" hidden>
+<div class="layout" data-on="register fixed" hidden>
 <form id="form" novalidate autocomplete="off">
-  <details class="section" open>
+  <p class="hint" data-on="fixed" style="margin:0 0 12px">여기에 적은 값은 모든 상품에 똑같이 쓰입니다. 오른쪽 미리보기에서 바로 확인할 수 있습니다.</p>
+  <details class="section" data-on="fixed" open>
+    <summary>브랜드와 제조사</summary>
+    <label class="f"><span>브랜드</span><input id="brand" data-keep></label>
+    <label class="f"><span>제조사 (필수)</span><input id="manufacturer" data-keep></label>
+  </details>
+
+  <details class="section" data-on="register" open>
     <summary>상품 이미지</summary>
     <label class="f"><span>대표 이미지 (필수)</span><input type="file" id="mainImage" accept=".jpg,.jpeg,.png,.gif,.bmp">
       <p class="hint">1000×1000픽셀을 권장합니다. JPG, PNG, GIF, BMP</p></label>
@@ -44,13 +52,9 @@
     <div class="thumbs" id="extraThumb"></div>
   </details>
 
-  <details class="section" open>
+  <details class="section" data-on="register" open>
     <summary>기본 정보</summary>
-    <div class="row">
-      <label class="f"><span>브랜드</span><input id="brand" data-keep></label>
-      <label class="f"><span>품번</span><input id="styleNo"></label>
-    </div>
-    <label class="f"><span>제조사 (필수)</span><input id="manufacturer" data-keep></label>
+    <label class="f"><span>품번</span><input id="styleNo"></label>
     <label class="f"><span>상품 설명 (필수)</span><input id="title" placeholder="예: 울 라운드 니트"></label>
     <label class="f"><span>상품명 (필수)</span><input id="name" data-auto>
       <p class="hint">브랜드 + 상품 설명 + 품번으로 자동 입력됩니다. 고칠 수 있고, 비우면 다시 자동으로 채워집니다.</p></label>
@@ -60,7 +64,7 @@
       <p class="hint" id="categoryName"></p></label>
   </details>
 
-  <details class="section" open>
+  <details class="section" data-on="register" open>
     <summary>가격</summary>
     <label class="f"><span>정상가 (필수)</span><input id="salePrice" type="number" min="10" step="10"></label>
     <div class="row">
@@ -71,7 +75,7 @@
     <p class="hint" id="priceResult"></p>
   </details>
 
-  <details class="section" open>
+  <details class="section" data-on="register" open>
     <summary>색상·사이즈 옵션</summary>
     <label class="f" for="colorInput"><span>색상</span></label>
     <div class="add"><input id="colorInput" placeholder="예: CH, BK"><button class="btn" type="button" data-add="colors">색상 추가</button></div>
@@ -87,13 +91,13 @@
     </div>
   </details>
 
-  <details class="section" open>
+  <details class="section" data-on="register" open>
     <summary>상품 속성</summary>
     <p class="hint" id="attributeHint" style="margin-bottom:10px"></p>
     <div id="attributeBox"></div>
   </details>
 
-  <details class="section" open>
+  <details class="section" data-on="register" open>
     <summary>상세설명</summary>
     <div id="measureBox" hidden>
       <strong>사이즈별 실측 (cm)</strong>
@@ -101,10 +105,14 @@
       <p class="hint" style="margin-bottom:12px">실측을 비운 사이즈는 상세정보에서 줄이 빠집니다. 해당 없는 항목은 모든 사이즈에서 비워 주세요.</p>
     </div>
     <label class="f"><span>소재와 혼용률 (필수)</span><textarea id="material" placeholder="예: 겉감 / 모68% 폴리에스터32%"></textarea></label>
+    <div id="photoBox"></div>
+  </details>
+
+  <details class="section" data-on="fixed" open>
+    <summary>상세설명 안내 글</summary>
     <label class="f"><span>측정 오차와 색상 차이 안내 (필수)</span><textarea id="sizeNote" data-keep>측정 각도에 따라 1~3(cm)의 오차가 있을 수 있으며,
 모니터 해상도에 따라 색상 차이가 날 수 있습니다.</textarea></label>
-    <div id="photoBox"></div>
-    <p class="hint" style="margin-bottom:10px">아래 안내 글은 저장되어 다음 상품에도 채워집니다. <b>**글자**</b>는 빨간 강조, <b>__글자__</b>는 밑줄, 줄 맨 앞의 <b>~ </b>는 작은 글씨입니다.</p>
+    <p class="hint" style="margin-bottom:10px"><b>**글자**</b>는 빨간 강조, <b>__글자__</b>는 밑줄, 줄 맨 앞의 <b>~ </b>는 작은 글씨입니다.</p>
     <label class="f"><span>배송 안내 (필수)</span><textarea id="deliveryNote" rows="5" data-keep>매장 재고 보유시 당일배송(2시이전 주문완료건)이 가능하나,
 그렇지 않은 경우(재고미보유, 재입고 등)에는 최소 3~7일 이상 소요 될 수 있습니다.
 모든 상품은 주문 순차 배송이 원칙이며,
@@ -136,7 +144,7 @@
       <p class="hint">비우면 스토어 안내가 상세정보에서 빠집니다.</p></label>
   </details>
 
-  <details class="section" open>
+  <details class="section" data-on="fixed" open>
     <summary>배송</summary>
     <div class="row">
       <label class="f"><span>택배사</span><select id="deliveryCompany" data-keep>
@@ -148,6 +156,7 @@
       <label class="f" id="freeOverBox"><span>얼마 이상 무료 (필수)</span><input id="freeOver" type="number" min="0" step="10" data-keep></label>
       <label class="f"><span>반품 배송비 (필수)</span><input id="returnFee" type="number" min="0" step="10" data-keep></label>
       <label class="f"><span>교환 배송비 (필수)</span><input id="exchangeFee" type="number" min="0" step="10" data-keep></label>
+      <label class="f"><span>제주·도서산간 추가 배송비 (필수)</span><input id="islandFee" type="number" min="0" step="10" value="6000" data-keep></label>
     </div>
     <div id="addressBox" hidden>
       <label class="f"><span>출고지 (필수)</span><select id="releaseAddress" data-keep></select></label>
@@ -155,35 +164,41 @@
     </div>
   </details>
 
-  <details class="section" open>
+  <details class="section" data-on="fixed" open>
     <summary>의류 상품정보제공고시</summary>
     <p class="hint" style="margin-bottom:10px">모두 "상품상세참조"로 채워져 있습니다. 필요한 항목만 고치세요. 제조연월은 2026-12처럼 써도 됩니다.</p>
     <div class="row">
-      <label class="f"><span>제품 소재 (필수)</span><input id="noticeMaterial" value="상품상세참조"></label>
-      <label class="f"><span>색상 (필수)</span><input id="noticeColor" value="상품상세참조"></label>
-      <label class="f"><span>치수 (필수)</span><input id="noticeSize" value="상품상세참조"></label>
-      <label class="f"><span>제조자(사) (필수)</span><input id="noticeManufacturer" value="상품상세참조"></label>
-      <label class="f"><span>세탁·취급 주의사항 (필수)</span><input id="caution" value="상품상세참조"></label>
-      <label class="f"><span>제조연월 (필수)</span><input id="packDate" value="상품상세참조"></label>
-      <label class="f"><span>품질보증기준 (필수)</span><input id="warranty" value="상품상세참조"></label>
-      <label class="f"><span>A/S 책임자와 전화번호 (필수)</span><input id="director" value="상품상세참조"></label>
+      <label class="f"><span>제품 소재 (필수)</span><input id="noticeMaterial" data-keep value="상품상세참조"></label>
+      <label class="f"><span>색상 (필수)</span><input id="noticeColor" data-keep value="상품상세참조"></label>
+      <label class="f"><span>치수 (필수)</span><input id="noticeSize" data-keep value="상품상세참조"></label>
+      <label class="f"><span>제조자(사) (필수)</span><input id="noticeManufacturer" data-keep value="상품상세참조"></label>
+      <label class="f"><span>세탁·취급 주의사항 (필수)</span><input id="caution" data-keep value="상품상세참조"></label>
+      <label class="f"><span>제조연월 (필수)</span><input id="packDate" data-keep value="상품상세참조"></label>
+      <label class="f"><span>품질보증기준 (필수)</span><input id="warranty" data-keep value="상품상세참조"></label>
+      <label class="f"><span>A/S 책임자와 전화번호 (필수)</span><input id="director" data-keep value="상품상세참조"></label>
     </div>
   </details>
 
-  <details class="section" open>
+  <details class="section" data-on="fixed" open>
     <summary>원산지와 A/S</summary>
     <div class="row">
-      <label class="f"><span>원산지</span><select id="originCode">
-        <option value="03">상세설명에 표시</option><option value="00">국산</option><option value="02">수입산</option><option value="04">직접 입력</option></select></label>
-      <label class="f" id="originBox"><span id="originLabel"></span><input id="originText" data-keep></label>
+      <label class="f"><span>원산지</span><select id="originCode" data-keep>
+        <option value="03">상세설명에 표시</option><option value="00">국산</option><option value="02">수입산</option><option value="04" selected>직접 입력</option></select></label>
+      <label class="f" id="originBox"><span id="originLabel"></span><input id="originText" value="기타" data-keep></label>
     </div>
     <label class="f"><span>A/S 전화번호 (필수)</span><input id="asPhone" type="tel" data-keep></label>
     <label class="f"><span>A/S 안내 (필수)</span><textarea id="asGuide" data-keep></textarea></label>
   </details>
 
+  <div data-on="fixed">
+    <p class="hint" id="saveResult" role="status" style="margin:0 0 8px"></p>
+    <button class="btn primary submit" type="button" id="saveFixed">저장</button>
+  </div>
+  <div data-on="register">
   <div id="errors" role="alert" tabindex="-1" hidden></div>
   <div id="done" role="status" hidden></div>
   <button class="btn primary submit">등록 내용 확인</button>
+  </div>
 </form>
 
 <iframe class="preview" id="preview" src="preview.html" title="상품 페이지 미리보기"></iframe>

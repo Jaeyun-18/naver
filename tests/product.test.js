@@ -11,7 +11,7 @@ function sample(overrides = {}) {
     brand: '테스트브랜드', title: '울 니트', styleNo: 'T100', name: '테스트브랜드 울 니트 T100', categoryId: '50000000',
     mainImage: { name: 'main.jpg' }, extraImages: [{ name: 'e1.jpg' }],
     salePrice: 50000, discountType: 'PERCENT', discountValue: 10,
-    deliveryCompany: 'CJGLS', deliveryFeeType: 'CONDITIONAL_FREE', baseFee: 3000, freeOver: 60000, returnFee: 3000, exchangeFee: 6000,
+    deliveryCompany: 'CJGLS', deliveryFeeType: 'CONDITIONAL_FREE', baseFee: 3000, freeOver: 60000, returnFee: 3000, exchangeFee: 6000, islandFee: 6000,
     colors: ['CH(차콜)', 'IV(아이보리)', 'BK(블랙)'], sizes: ['55', '66', '77'], combos: {}, measures: {},
     material: '울 50%, 나일론 50%', sizeNote: '오차 안내', photos: {},
     storeNote: '더 보기', storeName: '우리 스토어', storeIntro: '여성복', storeLink: 'https://smartstore.naver.com/test', deliveryNote: '배송글', returnNote: '환불글', inquiryNote: '문의글',
@@ -225,3 +225,12 @@ test('네이버가 알려 준 항목을 입력칸과 연결한다', () => {
 });
 
 module.exports = { sample, urlOf };
+
+test('제주와 도서산간에 같은 추가 배송비를 보낸다', () => {
+  const fee = p => buildPayload(p, urlOf).originProduct.deliveryInfo.deliveryFee;
+  assert.deepEqual(fee(sample()).deliveryFeeByArea, { deliveryAreaType: 'AREA_3', area2extraFee: 6000, area3extraFee: 6000 });
+  assert.ok(!('deliveryFeeByArea' in fee(sample({ islandFee: 0 }))));
+  assert.deepEqual(fields(sample({ islandFee: null })), ['islandFee']);
+  assert.deepEqual(fields(sample({ islandFee: 6005 })), ['islandFee']);
+  assert.equal(naverField('originProduct.deliveryInfo.deliveryFee.deliveryFeeByArea.area2extraFee'), 'islandFee');
+});

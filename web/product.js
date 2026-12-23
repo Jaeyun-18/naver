@@ -96,6 +96,7 @@ function validate(p) {
   }
   amount('returnFee', '반품 배송비', 0, 1000000);
   amount('exchangeFee', '교환 배송비', 0, 1000000);
+  amount('islandFee', '제주·도서산간 추가 배송비', 0, 1000000);
 
   const combos = combosOf(p);
   need(combos.length, 'colorInput', '색상이나 사이즈를 하나 이상 추가해 주세요.');
@@ -167,7 +168,7 @@ const NAVER_FIELDS = [
   [/optionCombinations\[(\d+)\]/, m => `combo-${m[1]}-price`],
   [/optionInfo/, () => 'combo-0-price'],
   ...Object.entries({
-    freeConditionalAmount: 'freeOver', baseFee: 'baseFee', returnDeliveryFee: 'returnFee', exchangeDeliveryFee: 'exchangeFee',
+    freeConditionalAmount: 'freeOver', baseFee: 'baseFee', returnDeliveryFee: 'returnFee', exchangeDeliveryFee: 'exchangeFee', deliveryFeeByArea: 'islandFee',
     shippingAddressId: 'releaseAddress', returnAddressId: 'refundAddress', deliveryCompany: 'deliveryCompany',
     leafCategoryId: 'categoryId', ertification: 'categoryId', discountMethod: 'discountValue', salePrice: 'salePrice',
     'wear.material': 'noticeMaterial', 'wear.manufacturer': 'noticeManufacturer', 'wear.color': 'noticeColor', 'wear.size': 'noticeSize', 'wear.caution': 'caution',
@@ -242,6 +243,8 @@ function buildPayload(p, urlOf) {
   const deliveryFee = { deliveryFeeType: p.deliveryFeeType };
   if (p.deliveryFeeType !== 'FREE') Object.assign(deliveryFee, { baseFee: p.baseFee, deliveryFeePayType: 'PREPAID' });
   if (p.deliveryFeeType === 'CONDITIONAL_FREE') deliveryFee.freeConditionalAmount = p.freeOver;
+  // AREA_3은 제주(area2)와 그 외 도서산간(area3)을 따로 받는다. 두 곳에 같은 금액을 쓴다.
+  if (p.islandFee) deliveryFee.deliveryFeeByArea = { deliveryAreaType: 'AREA_3', area2extraFee: p.islandFee, area3extraFee: p.islandFee };
 
   const originAreaInfo = { originAreaCode: p.originCode };
   if (p.originCode === '02') originAreaInfo.importer = p.originText;
