@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
-const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
+const state = { mainImage: null, extraImages: [], colors: [], sizes: [], combos: {}, measures: Object.create(null), photos: Object.create(null), percents: Object.create(null), attributes: [], categoryBlocked: null }; // categoryBlocked: null이면 아직 확인 전
 let categories = []; // 네이버에서 받은 카테고리. 비어 있으면 연결 전이다.
+const CATEGORY_ROOT = '패션의류>여성의류>'; // 화면에 고정해 보여 주는 부분. 이 아래만 고를 수 있다.
 const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType', 'deliveryCompany', 'deliveryFeeType', 'material', 'sizeNote',
   'deliveryNote', 'returnNote', 'inquiryNote', 'storeNote', 'storeName', 'storeIntro', 'storeLink', 'noticeMaterial', 'noticeColor', 'noticeSize', 'noticeManufacturer', 'manufacturer', 'packDate', 'caution', 'warranty', 'director',
   'originCode', 'originText', 'asPhone', 'asGuide', 'releaseAddress', 'refundAddress'];
@@ -38,15 +39,18 @@ function applyStore() {
   keepFields.forEach(el => { if (saved[el.id] != null) el.value = saved[el.id]; });
   update();
 }
-window.addEventListener('pywebviewready', async () => {
+async function startApp() {
   store = await window.pywebview.api.load();
   applyStore();
   $('naverBox').hidden = false;
   if (await window.pywebview.api.connection()) loadNaver();
   else $('openConnect').hidden = false;
-});
+}
+// 화면 파일을 불러오는 동안 app.py와 먼저 연결됐을 수 있다.
+if (window.pywebview?.api?.load) startApp();
+else window.addEventListener('pywebviewready', startApp);
 
-// 아직 목록을 받지 못한 출고지·반품지는 빈 값으로 덮어쓰지 않는다.
+// 아직 목록을 받지 못한 카테고리와 출고지·반품지는 빈 값으로 덮어쓰지 않는다.
 const saveDefaults = () => save('defaults', Object.fromEntries([...keepFields].map(k =>
   [k.id, k.tagName === 'SELECT' && !k.options.length ? store.defaults?.[k.id] : k.value])));
 
@@ -63,13 +67,6 @@ function readForm() {
   p.connected = categories.length > 0;
   p.categoryName = categories.find(c => c.id === p.categoryId)?.name ?? '';
   return p;
-}
-// 사용자가 직접 고치지 않은 칸만 자동으로 채운다.
-function autofill() {
-  const values = {
-    name: suggestName({ brand: $('brand').value.trim(), title: $('title').value.trim(), styleNo: $('styleNo').value.trim() }),
-  };
-  for (const [id, value] of Object.entries(values)) if (!$(id).dataset.edited) $(id).value = value;
 }
 
 /* 옵션, 실측, 색상별 사진 */
@@ -99,7 +96,7 @@ function renderOptions() {
   }).join('')}</table>`;
 
   $('measureBox').hidden = !state.sizes.length;
-  $('measureTable').innerHTML = `<table class="grid"><tr><th>사이즈</th>${MEASURES.map(m => `<th>${m[1]}</th>`).join('')}</tr>${state.sizes.map((s, i) =>
+  $('measureTable').innerHTML = `<table class="grid"><tr><th>사이즈</th>${MEASURES.map(m => `<th>${m[1]}</th>`).join('')}</tr>${measuredSizes(state).map((s, i) =>
     `<tr><td>${esc(s)}</td>${MEASURES.map(([k, label]) =>
       `<td><input type="number" min="0" step="0.1" id="measure-${i}-${k}" data-measure="${k}" data-i="${i}" value="${state.measures[s]?.[k] ?? ''}" aria-label="${esc(s)} ${label}"></td>`).join('')}</tr>`).join('')}</table>`;
   renderPhotos();
@@ -132,16 +129,16 @@ const renderPreview = p => $('preview').contentWindow.postMessage(p, '*');
 $('preview').addEventListener('load', () => update());
 
 function update() {
-  autofill();
+  $('name').value = suggestName({ brand: $('brand').value.trim(), title: $('title').value.trim(), styleNo: $('styleNo').value.trim() });
   const p = readForm();
   $('discountBox').hidden = p.discountType === 'NONE';
   $('baseFeeBox').hidden = p.deliveryFeeType === 'FREE';
   $('freeOverBox').hidden = p.deliveryFeeType !== 'CONDITIONAL_FREE';
   $('originBox').hidden = !['02', '04'].includes(p.originCode);
   $('originLabel').textContent = p.originCode === '02' ? '수입사 (필수)' : '원산지 내용 (필수)';
+  $('materialResult').textContent = materialsOf(p) ? materialText(p) : '';
   const price = finalPrice(p);
   $('priceResult').textContent = p.discountType !== 'NONE' && p.salePrice && p.discountValue > 0 && price > 0 ? `할인된 가격: ${won(price)}` : '';
-  $('categoryName').textContent = p.connected ? p.categoryName : '네이버에 연결하면 검색해서 고를 수 있습니다.';
   renderPreview(p);
 }
 
@@ -157,25 +154,21 @@ async function loadNaver() {
   $('openConnect').hidden = !failed;
   $('openConnect').textContent = '다시 연결';
   if (failed) return;
-  // 의류를 파는 앱이므로 패션의류를 먼저 보여 준다.
-  const rank = c => c.name.startsWith('패션의류') ? 0 : 1;
-  categories = cats.data.sort((a, b) => rank(a) - rank(b));
+  categories = cats.data;
+  const women = categories.filter(c => c.name.startsWith(CATEGORY_ROOT));
+  $('categoryId').innerHTML = '<option value="">선택해 주세요</option>' + women.map(c =>
+    `<option value="${esc(c.id)}">${esc(c.name.slice(CATEGORY_ROOT.length).replaceAll('>', ' > '))}</option>`).join('');
+  if (women.some(c => c.id === store.defaults?.categoryId)) $('categoryId').value = store.defaults.categoryId;
   for (const [id, list] of [['releaseAddress', books.data.release], ['refundAddress', books.data.refund]]) {
     $(id).innerHTML = list.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
     if (list.some(a => String(a.id) === store.defaults?.[id])) $(id).value = store.defaults[id];
   }
-  $('categorySearchBox').hidden = $('addressBox').hidden = false;
+  $('addressBox').hidden = false;
+  $('categoryHint').hidden = true;
   $('mode').hidden = true;
   $('register').textContent = '네이버에 등록 (전시 중지)';
   update();
   loadAttributes();
-}
-function searchCategories() {
-  const words = $('categorySearch').value.trim().split(/\s+/).filter(Boolean);
-  const found = words.length ? categories.filter(c => words.every(w => c.name.includes(w))) : [];
-  $('categoryResults').hidden = !words.length;
-  $('categoryResults').innerHTML = found.slice(0, 30).map(c => `<button type="button" data-category="${esc(c.id)}">${esc(c.name.replaceAll('>', ' > '))}</button>`).join('') +
-    (found.length > 30 ? `<p class="hint">${found.length}개 중 30개만 보입니다. 단어를 더 넣어 주세요.</p>` : found.length ? '' : '<p class="hint">검색 결과가 없습니다.</p>');
 }
 async function loadAttributes() {
   const { categoryId, categoryName } = readForm();
@@ -205,6 +198,15 @@ function renderAttributes(hint) {
     : `<label class="f"><span>${esc(a.name)}</span><select data-attr="${i}"><option value="">선택 안 함</option>${a.values.map((v, n) =>
       `<option value="${n}" ${v.selected ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>`).join('');
   state.attributes.forEach((a, i) => limitChecks(i));
+  renderMaterials();
+}
+// 주요소재에서 고른 소재마다 비율 칸을 만든다. 고를 수 없으면 직접 입력칸을 보인다.
+function renderMaterials() {
+  const materials = materialsOf(state);
+  $('materialBox').hidden = !materials;
+  $('materialInput').hidden = !!materials;
+  $('materialTable').innerHTML = materials?.length ? `<table class="grid"><tr><th>소재</th><th>비율 (%)</th></tr>${materials.map((m, i) =>
+    `<tr><td>${esc(m.name)}</td><td><input type="number" min="0" max="100" step="0.1" id="material-${i}" data-material="${i}" value="${m.percent ?? ''}" aria-label="${esc(m.name)} 비율"></td></tr>`).join('')}</table>` : '';
 }
 // 최대 개수를 고르면 나머지를 고를 수 없게 한다.
 function limitChecks(i) {
@@ -214,7 +216,7 @@ function limitChecks(i) {
 }
 
 /* 오류 표시 */
-const isFixed = id => $(id)?.closest('.section')?.dataset.on === 'fixed';
+const isFixed = id => $(id)?.closest('[data-on]')?.dataset.on === 'fixed';
 // 접어 둔 구역 안의 칸은 보이지 않으므로 펼친다.
 function openSection(id) {
   const section = $(id)?.closest('.section');
@@ -234,9 +236,7 @@ function showErrors(errors) {
 /* 이벤트 */
 $('form').addEventListener('input', e => {
   const el = e.target, d = el.dataset;
-  if (el.id === 'categorySearch') { searchCategories(); return; }
   if (el.type === 'file' || ['colorInput', 'sizeInput', 'bulkStock'].includes(el.id)) return;
-  if ('auto' in d) { if (el.value) d.edited = '1'; else delete d.edited; }
   if (d.combo) {
     const c = combosOf(state)[d.i], key = comboKey(c.color, c.size);
     state.combos[key] = { ...state.combos[key], [d.combo]: d.combo === 'usable' ? el.checked : toNumber(el.value) };
@@ -246,19 +246,20 @@ $('form').addEventListener('input', e => {
     if (a.multi) a.values[d.value].selected = el.checked;
     else a.values.forEach((v, n) => { v.selected = String(n) === el.value; });
     limitChecks(d.attr);
+    renderMaterials();
   }
+  if (d.material) state.percents[materialsOf(state)[d.material].name] = toNumber(el.value);
   if (d.measure) {
-    const size = state.sizes[d.i];
+    const size = measuredSizes(state)[d.i];
     state.measures[size] = { ...state.measures[size], [d.measure]: toNumber(el.value) };
   }
   el.removeAttribute('aria-invalid');
-  // 상품명을 비우는 동안 바로 다시 채우면 고칠 수 없으므로 칸을 떠날 때 채운다.
-  if ('auto' in d && !el.value) { renderPreview(readForm()); return; }
   update();
 });
 $('form').addEventListener('change', async e => {
   const el = e.target;
-  if ('auto' in el.dataset) update();
+  // 할인율 50이 할인 금액 50원으로 넘어가지 않게, 종류를 바꾸면 값을 새로 채운다.
+  if (el.id === 'discountType') { $('discountValue').value = el.value === 'PERCENT' ? 50 : ''; update(); }
   if (el.id === 'categoryId' && categories.length) loadAttributes();
   if ('keep' in el.dataset) saveFixed();
   if (el.type !== 'file' || !el.files.length) return;
@@ -293,15 +294,6 @@ $('form').addEventListener('click', e => {
     renderPhotos();
     update();
   }
-  if (d.category) {
-    $('categoryId').value = d.category;
-    $('categoryId').removeAttribute('aria-invalid');
-    $('categorySearch').value = '';
-    searchCategories();
-    saveDefaults();
-    update();
-    loadAttributes();
-  }
   if (isFixed(d.goto)) { location.hash = 'fixed'; showScreen(); }
   if (d.goto) { openSection(d.goto); $(d.goto)?.focus(); $(d.goto)?.scrollIntoView({ block: 'center' }); }
   if (el.id === 'saveFixed') saveFixed();
@@ -335,7 +327,7 @@ $('form').addEventListener('submit', e => {
   const combos = combosOf(p).filter(c => c.usable);
   const photos = p.colors.reduce((n, c) => n + (p.photos[c] || []).length, 0);
   $('summary').innerHTML = `${same ? '<p class="warn">같은 상품명으로 등록한 기록이 있습니다. 중복이 아닌지 확인해 주세요.</p>' : ''}
-    ${infoTable([['상품명', p.name], ['카테고리', p.categoryName || p.categoryId], ['판매 가격', `${won(finalPrice(p))}${p.discountType === 'NONE' ? '' : ` (정상가 ${won(p.salePrice)})`}`],
+    ${infoTable([['상품명', p.name], ['카테고리', p.categoryName || '선택 안 함 (네이버 연결 전)'], ['판매 가격', `${won(finalPrice(p))}${p.discountType === 'NONE' ? '' : ` (정상가 ${won(p.salePrice)})`}`],
       ['옵션', `${combos.length}개, 재고 합계 ${combos.reduce((n, c) => n + c.stock, 0).toLocaleString('ko-KR')}개`],
       ['이미지', `대표 1장, 추가 ${p.extraImages.length}장, 상세설명 ${photos}장`], ['전시 상태', '전시 중지 (구매자에게 보이지 않음)']])}<br>`;
   $('registerResult').textContent = '';

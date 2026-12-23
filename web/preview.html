@@ -126,7 +126,7 @@ function renderPreview(p) {
     <h3>상품정보</h3>
     ${infoTable([['상품상태', '신상품'], ['브랜드', p.brand], ['품번', p.styleNo], ['제조사', p.manufacturer], ['원산지', origin],
       ...(p.connected ? p.attributes.filter(a => a.values.some(v => v.selected)).map(a => [esc(a.name), a.values.filter(v => v.selected).map(v => v.name).join(', ')])
-        : [['사용대상, 핏, 주요소재, 소매기장', '네이버 연결 후 선택']])])}
+        : [['핏, 주요소재, 소매기장', '네이버 연결 후 선택']])])}
     <h3>상세정보</h3>
     <div class="detail">${buildDetail(p, localUrl)}</div>
     <h3>상품정보 제공고시</h3>

@@ -1,7 +1,7 @@
 // 실행: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
+const { materialText, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
 
 const urlOf = img => `https://example.test/${img.name}`;
 
@@ -17,7 +17,7 @@ function sample(overrides = {}) {
     storeNote: '더 보기', storeName: '우리 스토어', storeIntro: '여성복', storeLink: 'https://smartstore.naver.com/test', deliveryNote: '배송글', returnNote: '환불글', inquiryNote: '문의글',
     noticeMaterial: '상품상세참조', noticeColor: '상품상세참조', noticeSize: '상품상세참조', noticeManufacturer: '상품상세참조', manufacturer: '제조사',
     caution: '상품상세참조', packDate: '상품상세참조', warranty: '상품상세참조', director: '상품상세참조', originCode: '00', originText: '', asPhone: '02-0000-0000', asGuide: '전화 문의',
-    connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [],
+    connected: false, categoryName: '', categoryBlocked: '', releaseAddress: '', refundAddress: '', attributes: [], percents: {},
     ...overrides,
   };
   if (!overrides.combos) for (const c of combosOf(p)) p.combos[comboKey(c.color, c.size)] = { stock: 5 };
@@ -29,7 +29,7 @@ const fields = p => validate(p).map(e => e.field);
 
 test('올바른 상품은 오류가 없다', () => assert.deepEqual(validate(sample()), []));
 
-test('상품명은 브랜드, 설명, 품번 순서로 제안한다', () => {
+test('상품명은 브랜드, 상품 이름, 품번 순서로 만든다', () => {
   assert.equal(suggestName({ brand: 'A', title: '니트', styleNo: '1' }), 'A 니트 1');
   assert.equal(suggestName({ brand: '', title: '니트', styleNo: '' }), '니트');
 });
@@ -85,7 +85,7 @@ test('할인된 가격과 추가 금액의 합이 10원 미만이면 막는다',
 });
 
 test('빠지거나 잘못된 항목을 알려 준다', () => {
-  assert.deepEqual(fields(sample({ mainImage: null, salePrice: 1005, categoryId: '니트' })), ['mainImage', 'categoryId', 'salePrice']);
+  assert.deepEqual(fields(sample({ mainImage: null, salePrice: 1005, title: '' })), ['mainImage', 'title', 'salePrice']);
   assert.deepEqual(fields(sample({ discountType: 'WON', discountValue: 50000 })), ['discountValue']);
   assert.deepEqual(fields(sample({ originCode: '02' })), ['originText']);
   assert.deepEqual(fields(sample({ originCode: '04' })), ['originText']);
@@ -115,7 +115,7 @@ test('고시에 상품상세참조를 넣고, 제조연월은 글자와 연월�
 
 test('상세설명은 레퍼런스 순서를 따른다', () => {
   const html = buildDetail(sample(), urlOf);
-  const order = ['♥테스트브랜드 울 니트♥', 'T100', '사이즈', '55, 66, 77', '55 / 어깨40 가슴50 팔길이58 총장60', '77 / 어깨40', '컬러',
+  const order = ['♥테스트브랜드 울 니트♥', 'T100', '사이즈', '55, 66, 77', '55 / 어깨40 가슴50 팔길이58 총장60', '66 / 어깨40', '컬러',
     'CH(차콜), IV(아이보리), BK(블랙)', '소재', '울 50%', '오차 안내', 'CH(차콜)-1.jpg', 'CH(차콜)-2.jpg', '<em>CH(차콜)', 'IV(아이보리)-1.jpg', '<em>IV(아이보리)',
     'BK(블랙)-1.jpg', '<em>BK(블랙)', '&lt;&lt;배송&gt;&gt;', '배송글', '《교환&amp;환불》', '환불글', '《문의》', '문의글', '더 보기', '우리 스토어', '여성복'];
   let at = -1;
@@ -135,10 +135,10 @@ test('모두 비운 실측 항목은 표에서 뺀다', () => {
 
 test('실측을 비운 사이즈는 줄을 뺀다', () => {
   const p = sample();
-  p.measures['77'] = { shoulder: null };
+  p.measures['66'] = { shoulder: null };
   assert.deepEqual(validate(p), []);
   const html = buildDetail(p, urlOf);
-  assert.ok(html.includes('55, 66, 77') && html.includes('66 / 어깨') && !html.includes('77 / 어깨'));
+  assert.ok(html.includes('55, 66, 77') && html.includes('55 / 어깨') && !html.includes('66 / 어깨'));
   p.measures = {};
   assert.deepEqual(fields(p), ['measure-0-shoulder']);
 });
@@ -210,8 +210,8 @@ test('정상가에 따라 옵션 추가 금액의 범위가 달라진다', () =>
 });
 
 test('쓸 수 없는 문자와 긴 이름을 막는다', () => {
-  assert.deepEqual(fields(sample({ name: '니트*' })), ['name']);
-  assert.deepEqual(fields(sample({ name: '가'.repeat(101) })), ['name']);
+  assert.deepEqual(fields(sample({ name: '니트*' })), ['title']);
+  assert.deepEqual(fields(sample({ name: '가'.repeat(101) })), ['title']);
   assert.deepEqual(fields(sample({ colors: ['블랙?'] })), ['colorInput']);
   assert.deepEqual(fields(sample({ sizes: ['a'.repeat(26)] })), ['sizeInput']);
 });
@@ -221,7 +221,7 @@ test('네이버가 알려 준 항목을 입력칸과 연결한다', () => {
   assert.deepEqual([o + 'deliveryInfo.deliveryFee.freeConditionalAmount', o + 'deliveryInfo.claimDeliveryInfo.returnDeliveryFee',
     o + 'detailAttribute.productCertificationInfos', o + 'detailAttribute.optionInfo.optionCombinations[1].price',
     o + 'detailAttribute.optionInfo.optionCombinations', o + 'name', o + 'salePrice', 'unknown'].map(naverField),
-  ['freeOver', 'returnFee', 'categoryId', 'combo-1-price', 'combo-0-price', 'name', 'salePrice', '']);
+  ['freeOver', 'returnFee', 'categoryId', 'combo-1-price', 'combo-0-price', 'title', 'salePrice', '']);
 });
 
 module.exports = { sample, urlOf };
@@ -233,4 +233,27 @@ test('제주와 도서산간에 같은 추가 배송비를 보낸다', () => {
   assert.deepEqual(fields(sample({ islandFee: null })), ['islandFee']);
   assert.deepEqual(fields(sample({ islandFee: 6005 })), ['islandFee']);
   assert.equal(naverField('originProduct.deliveryInfo.deliveryFee.deliveryFeeByArea.area2extraFee'), 'islandFee');
+});
+
+test('실측은 55와 66만 나오고, 둘 다 없으면 모든 사이즈가 나온다', () => {
+  const p = sample();
+  p.measures['77'] = { shoulder: 41 }; // 나오지 않는 사이즈는 검사하지도 않는다.
+  assert.deepEqual(validate(p), []);
+  const html = buildDetail(p, urlOf);
+  assert.ok(html.includes('55, 66, 77') && html.includes('55 / 어깨') && html.includes('66 / 어깨') && !html.includes('77 / 어깨'));
+  assert.ok(buildDetail(sample({ sizes: ['FREE'] }), urlOf).includes('FREE / 어깨'));
+});
+
+test('소재와 혼용률은 고른 주요소재와 비율로 만든다', () => {
+  const attributes = [{ id: 1, name: '핏', values: [] },
+    { id: 2, name: '주요소재', values: ['폴리에스테르', '울/모', '기모', '면'].map((name, id) => ({ id, name, selected: name !== '면' })) }];
+  const p = percents => sample({ attributes, percents, material: '직접 쓴 글' });
+  assert.equal(materialText(p({ 폴리에스테르: 32, '울/모': 68, 면: 5 })), '겉감 / 울/모68% 폴리에스테르32%');
+  assert.deepEqual(validate(p({ 폴리에스테르: 32, '울/모': 68 })), []);
+  assert.deepEqual(validate(p({ 폴리에스테르: 32.3, '울/모': 67.6, 기모: 0.1 })), []);
+  assert.deepEqual(fields(p({ 폴리에스테르: 32 })), ['material-0']);
+  assert.deepEqual(fields(p({ 폴리에스테르: -10, '울/모': 110 })), ['material-0', 'material-1']);
+  assert.deepEqual(fields(sample({ attributes: [{ id: 2, name: '주요소재', values: [] }] })), ['attr-0']);
+  assert.equal(materialText(sample()), '울 50%, 나일론 50%'); // 주요소재를 고를 수 없으면 직접 쓴 글
+  assert.deepEqual(fields(sample({ material: '' })), ['material']);
 });

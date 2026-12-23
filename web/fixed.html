@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 고정 정보 수정 화면. index.html이 이 파일의 main 내용을 가져가 표시한다. 동작은 index.js에 있다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'none'">
+<title>고정 정보 수정</title>
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
+<main>
+<p class="hint" style="margin:0 0 12px">여기에 적은 값은 모든 상품에 똑같이 쓰입니다. 오른쪽 미리보기에서 바로 확인할 수 있습니다.</p>
+<details class="section" open>
+  <summary>브랜드와 제조사</summary>
+  <label class="f"><span>브랜드</span><input id="brand" data-keep></label>
+  <label class="f"><span>제조사 (필수)</span><input id="manufacturer" data-keep></label>
+</details>
+
+<details class="section" open>
+  <summary>상세설명 안내 글</summary>
+  <label class="f"><span>측정 오차와 색상 차이 안내 (필수)</span><textarea id="sizeNote" data-keep>측정 각도에 따라 1~3(cm)의 오차가 있을 수 있으며,
+모니터 해상도에 따라 색상 차이가 날 수 있습니다.</textarea></label>
+  <p class="hint" style="margin-bottom:10px"><b>**글자**</b>는 빨간 강조, <b>__글자__</b>는 밑줄, 줄 맨 앞의 <b>~ </b>는 작은 글씨입니다.</p>
+  <label class="f"><span>배송 안내 (필수)</span><textarea id="deliveryNote" rows="5" data-keep>매장 재고 보유시 당일배송(2시이전 주문완료건)이 가능하나,
+그렇지 않은 경우(재고미보유, 재입고 등)에는 최소 3~7일 이상 소요 될 수 있습니다.
+모든 상품은 주문 순차 배송이 원칙이며,
+일부 상품의 경우 재고 소진 시 부득이하게 품절 연락을 드릴 수 있습니다.</textarea></label>
+  <label class="f"><span>교환·환불 안내 (필수)</span><textarea id="returnNote" rows="12" data-keep>모든 상품은 상품 수령일로부터 7일 이내 교환&amp;반품 접수 가능
+
+**※교환 및 환불이 불가능**한 경우
+- 상품의 가치가 훼손 된 경우(향수, 화장품, 오염, 착용흔적 등)
+- 인위적으로 상품을 손상, 훼손 시킨 경우(택분실, 택훼손, 수선, 세탁 등)
+- 불량 체크를 하지 않으시고 착용, 세탁 하신 경우 절대 불가
+
+~ 배송 시 생길 수 있는 상품의 구김, 실밥, 초크 자국 등은 불량 사유가 될 수 없으며
+~ 이 같은 경우의 반품일 경우는 단순 변심으로 보며, 별도의 배송료와 반품 택배비가 들 수 있습니다.
+~ __사전 연락 없는 교환&amp;반품 배송은 반송처리__가 될 수 있습니다.
+~ 신중하고 현명한 쇼핑 에티켓 부탁드립니다. 감사합니다. 즐거운 쇼핑 되십시오.</textarea></label>
+  <label class="f"><span>문의 안내 (필수)</span><textarea id="inquiryNote" rows="8" data-keep>영업시간 - 10:00~20:00
+매장번호 - 053-812-1316
+매장주소 - 경북 경산시 중방동 364-4 1층 리스트
+
+전화문의는 매장 업무 및 고객응대로 통화 연결이 원활하지 않을 수 있으니,
+댓글, 1:1문의 또는 톡톡으로 문의하시면 보다 정확하고 빠른 답변을 받아보실 수 있습니다.
+즐거운 쇼핑 되세요^^</textarea></label>
+  <label class="f"><span>스토어 안내 문구</span><input id="storeNote" data-keep value="♥더 많은 리스트(경산점) 상품을 구경하고 싶으시다면?♥"></label>
+  <div class="row">
+    <label class="f"><span>스토어 이름</span><input id="storeName" data-keep value="리스트경산 : 네이버쇼핑 스마트스토어"></label>
+    <label class="f"><span>스토어 소개</span><input id="storeIntro" data-keep value="여성복 리스트 입니다"></label>
+  </div>
+  <label class="f"><span>스토어 주소</span><input id="storeLink" type="url" data-keep value="https://smartstore.naver.com/mimi3297">
+    <p class="hint">비우면 스토어 안내가 상세정보에서 빠집니다.</p></label>
+</details>
+
+<details class="section" open>
+  <summary>배송</summary>
+  <div class="row">
+    <label class="f"><span>택배사</span><select id="deliveryCompany" data-keep>
+      <option value="CJGLS">CJ대한통운</option><option value="HANJIN">한진택배</option><option value="HYUNDAI">롯데택배</option>
+      <option value="KGB">로젠택배</option><option value="EPOST">우체국택배</option></select></label>
+    <label class="f"><span>배송비 종류</span><select id="deliveryFeeType" data-keep>
+      <option value="CONDITIONAL_FREE">조건부 무료</option><option value="FREE">무료</option><option value="PAID">유료</option></select></label>
+    <label class="f" id="baseFeeBox"><span>배송비 (필수)</span><input id="baseFee" type="number" min="0" step="10" data-keep></label>
+    <label class="f" id="freeOverBox"><span>얼마 이상 무료 (필수)</span><input id="freeOver" type="number" min="0" step="10" data-keep></label>
+    <label class="f"><span>반품 배송비 (필수)</span><input id="returnFee" type="number" min="0" step="10" data-keep></label>
+    <label class="f"><span>교환 배송비 (필수)</span><input id="exchangeFee" type="number" min="0" step="10" data-keep></label>
+    <label class="f"><span>제주·도서산간 추가 배송비 (필수)</span><input id="islandFee" type="number" min="0" step="10" value="6000" data-keep></label>
+  </div>
+  <div id="addressBox" hidden>
+    <label class="f"><span>출고지 (필수)</span><select id="releaseAddress" data-keep></select></label>
+    <label class="f"><span>반품·교환지 (필수)</span><select id="refundAddress" data-keep></select></label>
+  </div>
+</details>
+
+<details class="section" open>
+  <summary>의류 상품정보제공고시</summary>
+  <p class="hint" style="margin-bottom:10px">모두 "상품상세참조"로 채워져 있습니다. 필요한 항목만 고치세요. 제조연월은 2026-12처럼 써도 됩니다.</p>
+  <div class="row">
+    <label class="f"><span>제품 소재 (필수)</span><input id="noticeMaterial" data-keep value="상품상세참조"></label>
+    <label class="f"><span>색상 (필수)</span><input id="noticeColor" data-keep value="상품상세참조"></label>
+    <label class="f"><span>치수 (필수)</span><input id="noticeSize" data-keep value="상품상세참조"></label>
+    <label class="f"><span>제조자(사) (필수)</span><input id="noticeManufacturer" data-keep value="상품상세참조"></label>
+    <label class="f"><span>세탁·취급 주의사항 (필수)</span><input id="caution" data-keep value="상품상세참조"></label>
+    <label class="f"><span>제조연월 (필수)</span><input id="packDate" data-keep value="상품상세참조"></label>
+    <label class="f"><span>품질보증기준 (필수)</span><input id="warranty" data-keep value="상품상세참조"></label>
+    <label class="f"><span>A/S 책임자와 전화번호 (필수)</span><input id="director" data-keep value="상품상세참조"></label>
+  </div>
+</details>
+
+<details class="section" open>
+  <summary>원산지와 A/S</summary>
+  <div class="row">
+    <label class="f"><span>원산지</span><select id="originCode" data-keep>
+      <option value="03">상세설명에 표시</option><option value="00">국산</option><option value="02">수입산</option><option value="04" selected>직접 입력</option></select></label>
+    <label class="f" id="originBox"><span id="originLabel"></span><input id="originText" value="기타" data-keep></label>
+  </div>
+  <label class="f"><span>A/S 전화번호 (필수)</span><input id="asPhone" type="tel" data-keep></label>
+  <label class="f"><span>A/S 안내 (필수)</span><textarea id="asGuide" data-keep></textarea></label>
+</details>
+
+<p class="hint" id="saveResult" role="status" style="margin:0 0 8px"></p>
+<button class="btn primary submit" type="button" id="saveFixed">저장</button>
+</main>
+<script>parent.postMessage(document.querySelector('main').innerHTML, '*');</script>
+</body>
+</html>

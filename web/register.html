@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 상품등록 화면과 등록 확인 창. index.html이 이 파일의 main 내용을 가져가 표시한다. 동작은 index.js에 있다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'none'">
+<title>상품등록</title>
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
+<main>
+<details class="section" open>
+  <summary>상품 이미지</summary>
+  <label class="f"><span>대표 이미지 (필수)</span><input type="file" id="mainImage" accept=".jpg,.jpeg,.png,.gif,.bmp">
+    <p class="hint">1000×1000픽셀을 권장합니다. JPG, PNG, GIF, BMP</p></label>
+  <div class="thumbs" id="mainThumb"></div>
+  <label class="f"><span>추가 이미지 (최대 9장)</span><input type="file" id="extraImages" accept=".jpg,.jpeg,.png,.gif,.bmp" multiple></label>
+  <div class="thumbs" id="extraThumb"></div>
+</details>
+
+<details class="section" open>
+  <summary>기본 정보 <span class="auto-name">상품명: <output id="name" aria-live="off"></output></span></summary>
+  <label class="f"><span>품번</span><input id="styleNo"></label>
+  <label class="f"><span>상품 이름 (필수)</span><input id="title" placeholder="예: 울 라운드 니트"></label>
+  <label class="f"><span>카테고리 (필수)</span>
+    <div class="path">패션의류 &gt; 여성의류 &gt; <select id="categoryId" data-keep></select></div>
+    <p class="hint" id="categoryHint">네이버에 연결하면 고를 수 있습니다.</p></label>
+</details>
+
+<details class="section" open>
+  <summary>가격</summary>
+  <label class="f"><span>정상가 (필수)</span><input id="salePrice" type="number" min="10" step="10"></label>
+  <div class="row">
+    <label class="f"><span>할인</span><select id="discountType">
+      <option value="NONE">할인 없음</option><option value="PERCENT" selected>할인율 (%)</option><option value="WON">할인 금액 (원)</option></select></label>
+    <label class="f" id="discountBox"><span>할인 값 (필수)</span><input id="discountValue" type="number" min="1" value="50"></label>
+  </div>
+  <p class="hint" id="priceResult"></p>
+</details>
+
+<details class="section" open>
+  <summary>색상·사이즈 옵션</summary>
+  <label class="f" for="colorInput"><span>색상</span></label>
+  <div class="add"><input id="colorInput" placeholder="예: CH, BK"><button class="btn" type="button" data-add="colors">색상 추가</button></div>
+  <div class="chips" id="colorsChips"></div>
+  <p class="hint">영어 코드를 넣으면 CH(차콜)처럼 한글이 붙습니다. 목록에 없는 코드는 MU(머스타드)처럼 직접 써 주세요.</p>
+  <label class="f" for="sizeInput" style="margin-top:14px"><span>사이즈</span></label>
+  <div class="add"><input id="sizeInput" placeholder="예: 55, 66, 77"><button class="btn" type="button" data-add="sizes">사이즈 추가</button></div>
+  <div class="chips" id="sizesChips"></div>
+  <p class="hint">쉼표로 여러 개를 한 번에 넣을 수 있습니다.</p>
+  <div id="comboBox" hidden>
+    <div class="add" style="margin:14px 0 8px"><input id="bulkStock" type="number" min="0" aria-label="한 번에 채울 재고" placeholder="재고 수량"><button class="btn" type="button" id="fillStock">모든 재고 채우기</button></div>
+    <div class="scroll" id="comboTable"></div>
+  </div>
+</details>
+
+<details class="section" open>
+  <summary>상품 속성</summary>
+  <p class="hint" id="attributeHint" style="margin-bottom:10px"></p>
+  <div id="attributeBox"></div>
+</details>
+
+<details class="section" open>
+  <summary>상세설명</summary>
+  <div id="measureBox" hidden>
+    <strong>사이즈별 실측 (cm)</strong>
+    <div class="scroll" id="measureTable"></div>
+    <p class="hint" style="margin-bottom:12px">실측은 55, 66만 상세정보에 나옵니다. 둘 다 없는 상품은 모든 사이즈가 나옵니다. 실측을 비운 사이즈는 상세정보에서 줄이 빠집니다. 해당 없는 항목은 모든 사이즈에서 비워 주세요.</p>
+  </div>
+  <div id="materialBox" hidden>
+    <strong>소재와 혼용률 (필수)</strong>
+    <div class="scroll" id="materialTable"></div>
+    <p class="hint" style="margin-bottom:12px">상품 속성의 주요소재에서 고른 소재가 나옵니다. 비율을 비운 소재는 상세정보에서 빠집니다.<br><b id="materialResult"></b></p>
+  </div>
+  <label class="f" id="materialInput"><span>소재와 혼용률 (필수)</span><textarea id="material" placeholder="예: 겉감 / 모68% 폴리에스터32%"></textarea></label>
+  <div id="photoBox"></div>
+</details>
+
+<div id="errors" role="alert" tabindex="-1" hidden></div>
+<div id="done" role="status" hidden></div>
+<button class="btn primary submit">등록 내용 확인</button>
+
+<dialog id="confirm" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">보낼 내용을 확인해 주세요</h2>
+  <div id="summary"></div>
+  <details><summary>네이버로 보낼 형식 보기</summary><pre id="payload"></pre></details>
+  <p id="registerResult" role="status" style="white-space:pre-line"></p>
+  <div class="actions">
+    <button class="btn" type="button" id="cancel">돌아가서 고치기</button>
+    <button class="btn primary" type="button" id="register">모의 등록</button>
+  </div>
+</dialog>
+</main>
+<script>parent.postMessage(document.querySelector('main').innerHTML, '*');</script>
+</body>
+</html>

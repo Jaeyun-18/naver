@@ -68,11 +68,12 @@ class NaverTest(unittest.TestCase):
             result = naver.get_addresses("T")
         self.assertEqual(result, {"release": [{"id": 1, "name": "n (주소)"}], "refund": [{"id": 3, "name": "n (주소)"}]})
 
-    def test_속성은_값과_묶고_범위형은_뺀다(self):
+    def test_속성은_값과_묶고_범위형과_사용대상은_뺀다(self):
         attributes = [
             {"attributeSeq": 1, "attributeName": "핏", "attributeClassificationType": "SINGLE_SELECT", "attributeValueMaxMatchingCount": 0},
             {"attributeSeq": 2, "attributeName": "소재", "attributeClassificationType": "MULTI_SELECT", "attributeValueMaxMatchingCount": 5},
-            {"attributeSeq": 3, "attributeName": "충전량", "attributeClassificationType": "RANGE"}]
+            {"attributeSeq": 3, "attributeName": "충전량", "attributeClassificationType": "RANGE"},
+            {"attributeSeq": 4, "attributeName": "사용대상", "attributeClassificationType": "SINGLE_SELECT"}]
         values = [{"attributeSeq": 1, "attributeValueSeq": 12, "minAttributeValue": "루즈핏", "exposureOrder": 2},
                   {"attributeSeq": 1, "attributeValueSeq": 11, "minAttributeValue": "기본핏", "exposureOrder": 1},
                   {"attributeSeq": 2, "attributeValueSeq": 21, "minAttributeValue": "울", "exposureOrder": 1}]

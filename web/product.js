@@ -42,7 +42,25 @@ function finalPrice(p) {
 
 const hasMeasure = (p, size) => MEASURES.some(([k]) => p.measures[size]?.[k] != null);
 // 모든 사이즈에서 비어 있는 실측 항목은 표에서 뺀다. (예: 민소매의 팔길이)
-const usedMeasures = p => MEASURES.filter(([k]) => p.sizes.some(s => p.measures[s]?.[k] != null));
+const usedMeasures = p => MEASURES.filter(([k]) => measuredSizes(p).some(s => p.measures[s]?.[k] != null));
+// 실측은 55와 66만 쓴다. 둘 다 없는 상품(FREE, S·M 등)은 모든 사이즈의 실측을 쓴다.
+function measuredSizes(p) {
+  const main = p.sizes.filter(s => /^(55|66)(?!\d)/.test(s));
+  return main.length ? main : p.sizes;
+}
+
+// 상품 속성의 주요소재에서 고른 소재와 혼용률. 주요소재가 없는 카테고리나 연결 전에는 null이고, 직접 입력한 글을 쓴다.
+function materialsOf(p) {
+  const attribute = p.attributes.find(a => a.name === '주요소재');
+  return attribute ? attribute.values.filter(v => v.selected).map(v => ({ name: v.name, percent: p.percents[v.name] ?? null })) : null;
+}
+// 비율이 높은 소재부터 쓴다. 비율을 비운 소재(기모 등)는 뺀다.
+function materialText(p) {
+  const list = materialsOf(p);
+  if (!list) return p.material;
+  const used = list.filter(m => m.percent !== null).sort((a, b) => b.percent - a.percent);
+  return used.length ? `겉감 / ${used.map(m => `${m.name}${m.percent}%`).join(' ')}` : '';
+}
 
 // 네이버가 정한 옵션 추가 금액 범위. 판매가(할인 전) 기준이다.
 function optionPriceRange(salePrice) {
@@ -62,16 +80,15 @@ function validate(p) {
 
   need(p.mainImage, 'mainImage', '대표 이미지를 선택해 주세요.');
   need(p.extraImages.length <= 9, 'extraImages', '추가 이미지는 9장까지 넣을 수 있습니다.');
-  required('title', '상품 설명');
-  required('name', '상품명');
-  maxLen('name', '상품명', 100);
-  plain(p.name, 'name', '상품명');
-  need(/^\d+$/.test(p.categoryId), 'categoryId', '카테고리를 선택해 주세요.');
+  required('title', '상품 이름');
+  // 상품명은 자동으로 만들어지므로 오류는 상품 이름 칸을 가리킨다.
+  need(p.name.length <= 100, 'title', '상품명(브랜드 + 상품 이름 + 품번): 100자까지 입력할 수 있습니다.');
+  plain(p.name, 'title', '상품명(브랜드 + 상품 이름 + 품번)');
   if (p.connected) {
-    need(!/^\d+$/.test(p.categoryId) || p.categoryName, 'categoryId', '네이버에 없는 카테고리 번호입니다. 검색해서 선택해 주세요.');
+    need(p.categoryName, 'categoryId', '카테고리를 선택해 주세요.');
     if (p.categoryName) {
       need(p.categoryBlocked !== null, 'categoryId', '카테고리 정보를 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.');
-      need(!p.categoryBlocked, 'categoryId', `이 카테고리는 ${p.categoryBlocked} 정보가 필요해 앱에서 등록할 수 없습니다. 패션의류에서 골라 주세요.`);
+      need(!p.categoryBlocked, 'categoryId', `이 카테고리는 ${p.categoryBlocked} 정보가 필요해 앱에서 등록할 수 없습니다. 다른 카테고리를 골라 주세요.`);
     }
     required('releaseAddress', '출고지');
     required('refundAddress', '반품·교환지');
@@ -126,10 +143,17 @@ function validate(p) {
   const cols = usedMeasures(p);
   if (p.sizes.length) need(cols.length, 'measure-0-shoulder', '사이즈별 실측을 하나 이상 입력해 주세요.');
   // 실측을 모두 비운 사이즈는 상세설명에서 줄을 뺀다.
-  p.sizes.forEach((s, i) => hasMeasure(p, s) && cols.forEach(([k, label]) =>
+  measuredSizes(p).forEach((s, i) => hasMeasure(p, s) && cols.forEach(([k, label]) =>
     need(p.measures[s]?.[k] > 0, `measure-${i}-${k}`, `${s} 사이즈: ${label} 실측을 입력해 주세요.`)));
 
-  required('material', '소재와 혼용률');
+  const materials = materialsOf(p);
+  if (!materials) required('material', '소재와 혼용률');
+  else if (!materials.length) need(false, `attr-${p.attributes.findIndex(a => a.name === '주요소재')}`, '상품 속성에서 주요소재를 골라 주세요.');
+  else {
+    materials.forEach((m, i) => need(m.percent === null || (m.percent > 0 && m.percent <= 100), `material-${i}`, `${m.name}: 혼용률을 0보다 크고 100 이하인 숫자로 입력해 주세요.`));
+    const total = Math.round(materials.reduce((sum, m) => sum + m.percent, 0) * 10) / 10;
+    need(total === 100, 'material-0', `혼용률의 합이 100%여야 합니다. 지금은 ${total}%입니다.`);
+  }
   required('sizeNote', '측정 오차와 색상 차이 안내');
   required('deliveryNote', '배송 안내');
   required('returnNote', '교환·환불 안내');
@@ -174,7 +198,7 @@ const NAVER_FIELDS = [
     'wear.material': 'noticeMaterial', 'wear.manufacturer': 'noticeManufacturer', 'wear.color': 'noticeColor', 'wear.size': 'noticeSize', 'wear.caution': 'caution',
     'wear.packDate': 'packDate', 'wear.warrantyPolicy': 'warranty', 'wear.afterServiceDirector': 'director', anufacturer: 'manufacturer',
     afterServiceTelephoneNumber: 'asPhone', afterServiceGuideContent: 'asGuide', importer: 'originText', originAreaInfo: 'originCode',
-    manufactureDefineNo: 'styleNo', brandName: 'brand', images: 'mainImage', 'originProduct.name': 'name',
+    manufactureDefineNo: 'styleNo', brandName: 'brand', images: 'mainImage', 'originProduct.name': 'title',
   }).map(([key, field]) => [new RegExp(key.replace('.', '\\.')), () => field]),
 ];
 function naverField(name) {
@@ -206,12 +230,13 @@ function buildDetail(p, urlOf) {
     + (p.styleNo ? line(17, esc(p.styleNo)) : '') + gap + gap;
 
   if (p.sizes.length) {
-    const rows = p.sizes.filter(s => hasMeasure(p, s)).map(s =>
+    const rows = measuredSizes(p).filter(s => hasMeasure(p, s)).map(s =>
       `${esc(s)} / ${cols.map(([k, label]) => `${label}${esc(p.measures[s][k] ?? '-')}`).join(' ')}`);
     html += section('사이즈', [p.sizes.map(esc).join(', '), ...rows].join('<br>'));
   }
   if (p.colors.length) html += section('컬러', p.colors.map(esc).join(', '));
-  if (p.material) html += section('소재', richText(p.material));
+  const material = materialText(p);
+  if (material) html += section('소재', richText(material));
   if (p.sizeNote) html += line(12, richText(p.sizeNote)) + gap + gap;
 
   for (const color of p.colors) {
@@ -326,5 +351,5 @@ function buildPayload(p, urlOf) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
+  module.exports = { materialText, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
 }

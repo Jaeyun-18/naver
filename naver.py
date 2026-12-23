@@ -131,7 +131,7 @@ def get_category(token, category_id):
 
 
 def get_attributes(token, category_id):
-    """선택형 속성과 고를 수 있는 값. 숫자를 직접 넣는 범위형(충전량 등)은 뺀다."""
+    """선택형 속성과 고를 수 있는 값. 숫자를 직접 넣는 범위형(충전량 등)과 쓰지 않는 사용대상은 뺀다."""
     try:
         attributes = get(token, "/v1/product-attributes/attributes", categoryId=category_id)
         values = get(token, "/v1/product-attributes/attribute-values", categoryId=category_id)
@@ -147,7 +147,7 @@ def get_attributes(token, category_id):
         "max": a.get("attributeValueMaxMatchingCount") or 0,
         "values": [{"id": v["attributeValueSeq"], "name": v["minAttributeValue"]}
                    for v in values if v["attributeSeq"] == a["attributeSeq"]],
-    } for a in attributes if a["attributeClassificationType"] != "RANGE"]
+    } for a in attributes if a["attributeClassificationType"] != "RANGE" and a["attributeName"] != "사용대상"]
 
 
 def _send(request):
