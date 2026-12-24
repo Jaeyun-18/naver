@@ -3,6 +3,9 @@
 // 필드 이름은 커머스API 문서 2.92.0의 POST /v2/products와 대조했다.
 
 const MEASURES = [['shoulder', '어깨'], ['chest', '가슴'], ['sleeve', '팔길이'], ['length', '총장']];
+const BOTTOM_MEASURES = [['waist', '허리'], ['length', '총장']];
+// 하의 카테고리만 허리와 총장을 쓴다. 나머지와 카테고리를 고르기 전에는 상의 항목을 쓴다.
+const measuresOf = p => /^패션의류>여성의류>(바지|청바지|스커트|레깅스)$/.test(p.categoryName) ? BOTTOM_MEASURES : MEASURES;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -81,9 +84,9 @@ function finalPrice(p) {
   return p.salePrice;
 }
 
-const hasMeasure = (p, size) => MEASURES.some(([k]) => p.measures[size]?.[k] != null);
+const hasMeasure = (p, size) => measuresOf(p).some(([k]) => p.measures[size]?.[k] != null);
 // 모든 사이즈에서 비어 있는 실측 항목은 표에서 뺀다. (예: 민소매의 팔길이)
-const usedMeasures = p => MEASURES.filter(([k]) => measuredSizes(p).some(s => p.measures[s]?.[k] != null));
+const usedMeasures = p => measuresOf(p).filter(([k]) => measuredSizes(p).some(s => p.measures[s]?.[k] != null));
 // 실측은 55와 66만 쓴다. 둘 다 없는 상품(FREE, S·M 등)은 모든 사이즈의 실측을 쓴다.
 function measuredSizes(p) {
   const main = p.sizes.filter(s => /^(55|66)(?!\d)/.test(s));
@@ -197,7 +200,7 @@ function validate(p) {
   });
 
   const cols = usedMeasures(p);
-  if (p.sizes.length) need(cols.length, 'measure-0-shoulder', '사이즈별 실측을 하나 이상 입력해 주세요.');
+  if (p.sizes.length) need(cols.length, `measure-0-${measuresOf(p)[0][0]}`, '사이즈별 실측을 하나 이상 입력해 주세요.');
   // 실측을 모두 비운 사이즈는 상세설명에서 줄을 뺀다.
   measuredSizes(p).forEach((s, i) => hasMeasure(p, s) && cols.forEach(([k, label]) =>
     need(p.measures[s]?.[k] > 0, `measure-${i}-${k}`, `${s} 사이즈: ${label} 실측을 입력해 주세요.`)));

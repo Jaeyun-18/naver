@@ -97,12 +97,17 @@ function renderOptions() {
       <td><input type="checkbox" id="combo-${i}-usable" data-combo="usable" data-i="${i}" ${c.usable ? 'checked' : ''} aria-label="${label} 판매"></td></tr>`;
   }).join('')}</table>`;
 
-  $('measureBox').hidden = !state.sizes.length;
-  $('measureTable').innerHTML = `<table class="grid"><tr><th>사이즈</th>${MEASURES.map(m => `<th>${m[1]}</th>`).join('')}</tr>${measuredSizes(state).map((s, i) =>
-    `<tr><td>${esc(s)}</td>${MEASURES.map(([k, label]) =>
-      `<td><input type="number" min="0" step="0.1" id="measure-${i}-${k}" data-measure="${k}" data-i="${i}" value="${state.measures[s]?.[k] ?? ''}" aria-label="${esc(s)} ${label}"></td>`).join('')}</tr>`).join('')}</table>`;
+  renderMeasures();
   renderPhotos();
   update();
+}
+// 실측 칸은 카테고리에 따라 다르다. (하의는 허리와 총장)
+function renderMeasures() {
+  const measures = measuresOf(readForm());
+  $('measureBox').hidden = !state.sizes.length;
+  $('measureTable').innerHTML = `<table class="grid"><tr><th>사이즈</th>${measures.map(m => `<th>${m[1]}</th>`).join('')}</tr>${measuredSizes(state).map((s, i) =>
+    `<tr><td>${esc(s)}</td>${measures.map(([k, label]) =>
+      `<td><input type="number" min="0" step="0.1" id="measure-${i}-${k}" data-measure="${k}" data-i="${i}" value="${state.measures[s]?.[k] ?? ''}" aria-label="${esc(s)} ${label}"></td>`).join('')}</tr>`).join('')}</table>`;
 }
 const thumb = (img, attrs) => `<span><img src="${img.url}" alt="${esc(img.name)}"><button type="button" ${attrs} aria-label="${esc(img.name)} 삭제">✕</button></span>`;
 function renderPhotos() {
@@ -185,6 +190,7 @@ async function loadNaver() {
 }
 async function loadAttributes() {
   const { categoryId, categoryName } = readForm();
+  renderMeasures();
   const chosen = new Set(state.attributes.flatMap(a => a.values.filter(v => v.selected).map(v => v.id)));
   state.attributes = [];
   state.standard = null;

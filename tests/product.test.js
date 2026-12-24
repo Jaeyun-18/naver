@@ -141,6 +141,20 @@ test('모두 비운 실측 항목은 표에서 뺀다', () => {
   assert.ok(!buildDetail(p, urlOf).includes('팔길이'));
 });
 
+test('하의 카테고리는 허리와 총장을, 나머지는 상의 실측을 쓴다', () => {
+  const measures = { 55: { waist: 34.9, length: 104.1, shoulder: 40, chest: 50, sleeve: 58 } };
+  for (const name of ['바지', '청바지', '스커트', '레깅스']) {
+    const p = sample({ categoryName: `패션의류>여성의류>${name}`, measures });
+    assert.deepEqual(validate(p), []);
+    assert.ok(buildDetail(p, urlOf).includes('55 / 허리34.9 총장104.1<'), name);
+    p.measures = {};
+    assert.deepEqual(fields(p), ['measure-0-waist']);
+  }
+  for (const name of ['아우터>재킷', '원피스', '점프슈트', '정장세트']) {
+    assert.ok(buildDetail(sample({ categoryName: `패션의류>여성의류>${name}`, measures }), urlOf).includes('55 / 어깨40 가슴50 팔길이58 총장104.1<'), name);
+  }
+});
+
 test('실측을 비운 사이즈는 줄을 뺀다', () => {
   const p = sample();
   p.measures['66'] = { shoulder: null };
