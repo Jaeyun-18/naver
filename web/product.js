@@ -8,6 +8,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const won = n => Number(n).toLocaleString('ko-KR') + '원';
 const infoTable = rows => `<table class="info">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v || '-')}</td></tr>`).join('')}</table>`;
+// 목록에서 한 항목을 다른 자리로 옮긴 새 목록
+const moveItem = (list, from, to) => {
+  const rest = list.filter((_, i) => i !== from);
+  rest.splice(to, 0, list[from]);
+  return rest;
+};
 const isInt = n => Number.isInteger(n);
 
 const suggestName = p => [p.brand, p.title, p.styleNo].filter(Boolean).join(' ');
@@ -415,5 +421,5 @@ function buildPayload(p, urlOf) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { materialText, matchMaterials, nearColor, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
+  module.exports = { moveItem, materialText, matchMaterials, nearColor, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload };
 }

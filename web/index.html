@@ -11,7 +11,7 @@
 <body>
 <header>
   <h1>스마트스토어 상품 등록</h1>
-  <a class="btn" href="#" data-on="idf register fixed" hidden>메인화면</a>
+  <a class="btn" href="#" data-on="idf pick-main pick-color register fixed" hidden>메인화면</a>
   <a class="btn" href="#register" data-on="fixed" hidden>상품등록</a>
   <div class="tools" data-on="register" hidden>
     <button class="btn" type="button" id="restart">새로 시작</button>
@@ -34,10 +34,12 @@
   </div>
 </main>
 
-<div class="layout" data-on="idf register fixed" hidden>
+<div class="layout" data-on="idf pick-main pick-color register fixed" hidden>
 <form id="form" novalidate autocomplete="off">
   <div data-on="fixed" data-page="fixed.html"></div>
   <div data-on="idf" data-page="idf.html"></div>
+  <div data-on="pick-main" data-page="pick-main.html"></div>
+  <div data-on="pick-color" data-page="pick-color.html"></div>
   <div data-on="register" data-page="register.html"></div>
 </form>
 
@@ -60,7 +62,7 @@
 </dialog>
 
 <script>
-// IDF MALL 검색, 상품등록, 고정 정보 수정 화면은 파일이 따로 있다. 모두 data-page 자리에 넣은 뒤 동작(index.js)을 시작한다.
+// IDF MALL 검색, 사진 고르기, 상품등록, 고정 정보 수정 화면은 파일이 따로 있다. 모두 data-page 자리에 넣은 뒤 동작(index.js)을 시작한다.
 // 페이지를 이동하지 않으므로 화면을 오가도 입력한 내용과 사진이 남는다. 파일로 연 화면은 서로 읽을 수 없어 메시지로 받는다.
 {
   const parts = document.querySelectorAll('[data-page]');

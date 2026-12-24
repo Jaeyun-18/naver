@@ -1,7 +1,7 @@
 // 실행: node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { materialText, matchMaterials, nearColor, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
+const { moveItem, materialText, matchMaterials, nearColor, suggestName, colorLabel, comboKey, combosOf, finalPrice, validate, naverField, buildDetail, buildPayload } = require('../web/product.js');
 
 const urlOf = img => `https://example.test/${img.name}`;
 
@@ -26,6 +26,14 @@ function sample(overrides = {}) {
   return p;
 }
 const fields = p => validate(p).map(e => e.field);
+
+test('사진을 앞, 뒤, 맨 끝으로 옮긴다', () => {
+  const list = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveItem(list, 2, 0), ['c', 'a', 'b', 'd']);
+  assert.deepEqual(moveItem(list, 0, 1), ['b', 'a', 'c', 'd']);
+  assert.deepEqual(moveItem(list, 1, 3), ['a', 'c', 'd', 'b']);
+  assert.deepEqual(list, ['a', 'b', 'c', 'd']);
+});
 
 test('올바른 상품은 오류가 없다', () => assert.deepEqual(validate(sample()), []));
 

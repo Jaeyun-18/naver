@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 사진 고르기 1: 대표 이미지와 추가 이미지. index.html이 이 파일의 main 내용을 가져가 표시한다. 동작은 index.js에 있다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'none'">
+<title>대표·추가 이미지 고르기</title>
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
+<main>
+<details class="section" open>
+  <summary>사진 고르기 1/2: 대표 이미지와 추가 이미지</summary>
+  <p class="hint">추가 이미지는 고른 순서대로 들어갑니다. 고른 사진을 끌어 놓거나 ◀ ▶ 버튼으로 순서를 바꿀 수 있습니다.</p>
+  <div class="picked row">
+    <div><strong>대표 이미지 (1장)</strong><div class="strip" id="pickedMain"></div></div>
+    <div><strong>추가 이미지 (<span data-count="extra">0</span>/9장)</strong><div class="strip" data-strip="extra"></div></div>
+  </div>
+  <div class="photos" id="allPhotos"></div>
+</details>
+<div class="actions pick-actions">
+  <p class="hint" id="pickStatus" role="status"></p>
+  <a class="btn" href="#idf">이전</a>
+  <button class="btn primary" type="button" id="pickNext">다음: 색상별 사진</button>
+</div>
+</main>
+<script>parent.postMessage(document.querySelector('main').innerHTML, '*');</script>
+</body>
+</html>

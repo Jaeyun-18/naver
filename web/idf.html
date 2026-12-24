@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- IDF MALL 검색 칸. index.html이 이 파일의 main 내용을 가져가 표시한다. 상품을 채우면 상품등록 화면으로 넘어간다. 동작은 index.js에 있다. -->
+<!-- IDF MALL 검색 칸. index.html이 이 파일의 main 내용을 가져가 표시한다. 사진을 받으면 사진 고르기 화면(pick-main.html)으로 넘어간다. 동작은 index.js에 있다. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'none'">
 <title>IDF MALL 검색</title>
 <link rel="stylesheet" href="index.css">
@@ -17,7 +17,7 @@
   <p class="hint" id="idfStatus" role="status">품번 전체를 입력해 주세요.</p>
   <div id="idfResult" hidden>
     <div id="idfInfo" style="margin:12px 0"></div>
-    <button class="btn primary" type="button" id="idfPick">이 상품으로 채우기</button>
+    <button class="btn primary" type="button" id="idfPick">이 상품의 사진 고르기</button>
   </div>
 </details>
 </main>

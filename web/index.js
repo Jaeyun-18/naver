@@ -8,11 +8,13 @@ const TEXTS = ['brand', 'title', 'styleNo', 'name', 'categoryId', 'discountType'
 const NUMBERS = ['salePrice', 'discountValue', 'baseFee', 'freeOver', 'returnFee', 'exchangeFee', 'islandFee'];
 const toNumber = v => v === '' ? null : Number(v);
 
-/* 화면 전환: 주소의 #idf, #register, #fixed로 구분한다. 새로고침(새로 시작)해도 보던 화면이 유지된다.
+/* 화면 전환: 주소의 #idf, #pick-main, #pick-color, #register, #fixed로 구분한다. 새로고침(새로 시작)해도 보던 화면이 유지된다.
    data-on에 적힌 화면에서만 그 부분을 보인다. 상품등록과 고정 정보 수정은 같은 폼과 미리보기를 쓴다. */
 let screenName = '';
+let picks = null; // IDF MALL에서 받은 사진과 고른 결과. 사진 고르기 화면에서만 쓴다.
 function showScreen() {
-  const next = { '#idf': 'idf', '#register': 'register', '#fixed': 'fixed' }[location.hash] ?? 'home';
+  const next = { '#idf': 'idf', '#pick-main': 'pick-main', '#pick-color': 'pick-color', '#register': 'register', '#fixed': 'fixed' }[location.hash] ?? 'home';
+  if (next.startsWith('pick') && !picks) { location.replace('#idf'); return showScreen(); } // 새로고침하면 받은 사진이 없다.
   if (next === screenName) return;
   screenName = next;
   document.querySelectorAll('[data-on]').forEach(el => { el.hidden = !el.dataset.on.split(' ').includes(next); });
@@ -264,12 +266,11 @@ async function mallImage(path) {
   const file = new File([bytes], path.split('/').pop());
   return await isImage(file) && file.size < 9.9e6 ? { name: file.name, file, url: URL.createObjectURL(file) } : null;
 }
-async function pickMall() {
-  if ((state.mainImage || state.colors.length || $('title').value.trim()) && !confirm('입력하던 상품 정보를 지우고 이 상품으로 채울까요?')) return;
+async function loadMallPhotos() {
   const m = mall, form = $('form');
   const paths = [...new Set([m.mainImage, ...m.extraImages, ...m.colors.flatMap(c => c.photos), m.sizeImage].filter(Boolean))];
   const images = {};
-  form.inert = true; // 사진을 받는 동안 입력한 내용이 덮이지 않게 한다.
+  form.inert = true; // 사진을 받는 동안 다른 상품을 검색하지 않게 한다.
   try {
     for (const [i, path] of paths.entries()) {
       $('idfStatus').textContent = `사진 가져오는 중 (${i + 1}/${paths.length})`;
@@ -279,10 +280,77 @@ async function pickMall() {
     $('idfStatus').textContent = '사진을 가져오지 못했습니다. 앱을 다시 열고 시도해 주세요.';
     return;
   } finally { form.inert = false; }
-  const take = list => list.map(path => images[path]).filter(Boolean);
+  picks = { mall: m, images, missing: paths.filter(path => !images[path]).length, main: null, lists: { extra: [], ...m.colors.map(() => []) } };
+  $('idfStatus').textContent = '사진을 가져왔습니다.';
+  renderPicks(paths.filter(path => images[path] && path !== m.sizeImage));
+  location.hash = 'pick-main';
+}
+
+/* 사진 고르기: 추가 이미지는 picks.lists.extra, 색상별 사진은 picks.lists[색상 순번]에 고른 순서대로 주소를 담는다. */
+function renderPicks(paths) {
+  const { mall: m, images, missing } = picks;
+  const picture = path => `<img src="${images[path].url}" alt="${esc(images[path].name)}">`;
+  $('allPhotos').innerHTML = paths.map(path => `<div class="photo">${picture(path)}<div class="photo-buttons">
+    <button class="btn" type="button" data-pick="main" data-path="${esc(path)}">대표</button>
+    <button class="btn" type="button" data-pick="toggle" data-list="extra" data-path="${esc(path)}">추가 <b></b></button></div></div>`).join('');
+  $('colorPhotos').innerHTML = m.colors.map((c, i) => {
+    const photos = c.photos.filter(path => images[path]);
+    return `<details class="section" open><summary>${esc(c.name)} (<span data-count="${i}">0</span>/${photos.length}장)</summary>
+      ${photos.length ? `<div class="picked"><div class="strip" data-strip="${i}"></div></div>
+      <div class="photos">${photos.map(path => `<button class="photo" type="button" data-pick="toggle" data-list="${i}" data-path="${esc(path)}">${picture(path)}<b></b></button>`).join('')}</div>`
+        : '<p class="hint">IDF MALL에서 가져온 사진이 없습니다. 상품등록 화면에서 직접 넣을 수 있습니다.</p>'}</details>`;
+  }).join('');
+  $('pickStatus').textContent = missing ? `가져오지 못한 사진이 ${missing}장 있습니다.` : '';
+  updatePicks();
+}
+// 사진 목록은 그대로 두고 고른 표시만 바꾼다. 다시 그리면 스크롤과 초점이 사라진다.
+function updatePicks() {
+  const { images, main, lists } = picks;
+  $('pickedMain').innerHTML = main ? `<span class="picked-item"><img src="${images[main].url}" alt="${esc(images[main].name)}"></span>` : '<p class="hint">아래에서 대표를 눌러 주세요.</p>';
+  document.querySelectorAll('[data-strip]').forEach(strip => {
+    const key = strip.dataset.strip, list = lists[key];
+    strip.innerHTML = list.map((path, i) => {
+      const button = (step, text, label, off) => `<button type="button" data-pick="${step ? 'move' : 'toggle'}" data-list="${key}" data-path="${esc(path)}" data-step="${step}" ${off ? 'disabled' : ''} aria-label="${i + 1}번째 사진 ${label}">${text}</button>`;
+      return `<span class="picked-item" draggable="true" data-i="${i}"><img src="${images[path].url}" alt="${esc(images[path].name)}" draggable="false"><b>${i + 1}</b>
+        <span>${button(-1, '◀', '앞으로', !i)}${button(0, '✕', '빼기')}${button(1, '▶', '뒤로', i === list.length - 1)}</span></span>`;
+    }).join('') || '<p class="hint">고른 사진이 없습니다.</p>';
+  });
+  document.querySelectorAll('[data-count]').forEach(el => { el.textContent = lists[el.dataset.count].length; });
+  document.querySelectorAll('.photo[data-pick], .photo [data-pick]').forEach(el => {
+    const { pick, list, path } = el.dataset;
+    const order = pick === 'main' ? Number(path === main) : lists[list].indexOf(path) + 1;
+    el.setAttribute('aria-pressed', order > 0);
+    if (pick === 'toggle') el.querySelector('b').textContent = order || '';
+    el.disabled = list === 'extra' && !order && (path === main || lists.extra.length >= 9); // 네이버는 추가 이미지를 9장까지 받는다.
+  });
+}
+function pickPhoto({ pick, list, path, step }) {
+  const { lists } = picks, i = lists[list]?.indexOf(path);
+  if (pick === 'main') {
+    picks.main = picks.main === path ? null : path;
+    lists.extra = lists.extra.filter(x => x !== path); // 같은 사진이 대표와 추가에 함께 들어가지 않게 한다.
+    $('pickStatus').textContent = '';
+  }
+  if (pick === 'toggle') lists[list] = i < 0 ? [...lists[list], path] : lists[list].filter(x => x !== path);
+  if (pick === 'move') lists[list] = moveItem(lists[list], i, i + Number(step));
+  updatePicks();
+  // 키보드로 계속 옮길 수 있게, 다시 그린 버튼에 초점을 돌려준다.
+  if (pick === 'move') {
+    const buttons = [...document.querySelectorAll(`[data-strip="${list}"] [data-pick="move"]`)].filter(el => el.dataset.path === path && !el.disabled);
+    (buttons.find(el => el.dataset.step === step) ?? buttons[0])?.focus();
+  }
+}
+function finishMain() {
+  if (!picks.main && $('allPhotos').children.length) { $('pickStatus').textContent = '대표 이미지를 골라 주세요.'; return; }
+  location.hash = 'pick-color';
+}
+function fillFromMall() {
+  if ((state.mainImage || state.colors.length || $('title').value.trim()) && !confirm('입력하던 상품 정보를 지우고 이 상품으로 채울까요?')) return;
+  const { mall: m, images, missing, main, lists } = picks;
+  const take = list => list.map(path => images[path]);
   Object.assign(state, {
-    mainImage: images[m.mainImage] ?? null, extraImages: take(m.extraImages), colors: m.colors.map(c => c.name), sizes: m.sizes, combos: {}, naverColors: Object.create(null),
-    measures: Object.create(null), photos: Object.assign(Object.create(null), Object.fromEntries(m.colors.map(c => [c.name, take(c.photos)]))),
+    mainImage: images[main] ?? null, extraImages: take(lists.extra), colors: m.colors.map(c => c.name), sizes: m.sizes, combos: {}, naverColors: Object.create(null),
+    measures: Object.create(null), photos: Object.assign(Object.create(null), Object.fromEntries(m.colors.map((c, i) => [c.name, take(lists[i])]))),
     percents: Object.create(null), excluded: Object.create(null), mallMaterials: m.materials, moreMaterials: [],
   });
   $('title').value = m.title;
@@ -297,12 +365,10 @@ async function pickMall() {
   renderOptions();
   showErrors([]);
   $('done').hidden = true;
-  const missing = paths.filter(path => !images[path]).length;
   const noPhoto = m.colors.filter(c => !state.photos[c.name].length).map(c => c.name);
   $('mallNote').textContent = ['IDF MALL의 정보로 채웠습니다. 카테고리와 상품 속성, 재고, 실측은 직접 입력해 주세요.',
-    missing && `가져오지 못한 사진이 ${missing}장 있습니다.`, noPhoto.length && `사진이 없는 색상: ${noPhoto.join(', ')}`].filter(Boolean).join(' ');
+    missing && `가져오지 못한 사진이 ${missing}장 있습니다.`, noPhoto.length && `사진을 넣지 않은 색상: ${noPhoto.join(', ')}`].filter(Boolean).join(' ');
   $('mallNote').hidden = false;
-  $('idfStatus').textContent = '상품등록 화면에 채웠습니다.';
   location.hash = 'register';
 }
 
@@ -391,10 +457,36 @@ $('form').addEventListener('click', e => {
   if (isFixed(d.goto)) { location.hash = 'fixed'; showScreen(); }
   if (d.goto) { openSection(d.goto); $(d.goto)?.focus(); $(d.goto)?.scrollIntoView({ block: 'center' }); }
   if (el.id === 'idfSearch') searchMall();
-  if (el.id === 'idfPick') pickMall();
+  if (el.id === 'idfPick') loadMallPhotos();
+  if (d.pick) pickPhoto(d);
+  if (el.id === 'pickNext') finishMain();
+  if (el.id === 'pickDone') fillFromMall();
   if (el.id === 'saveFixed') saveFixed();
   if (el.id === 'newProduct') location.reload();
 });
+// 고른 사진을 끌어서 순서를 바꾼다. 같은 목록 안에서만 옮길 수 있다.
+let dragged = null;
+const clearDrop = () => document.querySelectorAll('.drop').forEach(el => el.classList.remove('drop'));
+$('form').addEventListener('dragstart', e => {
+  const item = e.target.closest?.('.picked-item[draggable]');
+  if (!item) return;
+  dragged = { list: item.parentElement.dataset.strip, i: Number(item.dataset.i) };
+  e.dataTransfer.effectAllowed = 'move';
+});
+$('form').addEventListener('dragover', e => {
+  clearDrop();
+  if (!dragged || e.target.closest('[data-strip]')?.dataset.strip !== dragged.list) return;
+  e.preventDefault();
+  e.target.closest('.picked-item')?.classList.add('drop');
+});
+$('form').addEventListener('drop', e => {
+  if (!dragged || e.target.closest('[data-strip]')?.dataset.strip !== dragged.list) return;
+  e.preventDefault();
+  const list = picks.lists[dragged.list], item = e.target.closest('.picked-item');
+  picks.lists[dragged.list] = moveItem(list, dragged.i, item ? Number(item.dataset.i) : list.length - 1);
+  updatePicks();
+});
+$('form').addEventListener('dragend', () => { dragged = null; clearDrop(); });
 $('restart').addEventListener('click', () => {
   if (confirm('입력한 내용을 지우고 처음부터 다시 시작할까요?\n고정 정보는 그대로 남습니다.')) location.reload();
 });
