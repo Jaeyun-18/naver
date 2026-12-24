@@ -60,12 +60,12 @@
 
 ## 현재 구조
 
-- `web/index.html`: 제목 줄, 메인화면, 네이버 연결 창의 구성. 시작할 때 `idf.html`, `pick-main.html`, `pick-color.html`, `register.html`, `fixed.html`의 내용을 `data-page` 자리에 넣고 `index.js`를 실행한다. 화면에서 직접 나가는 외부 요청은 막혀 있고, 통신은 `app.py`를 거친다.
-- `web/idf.html`: IDF MALL 검색 화면. 찾은 상품의 사진을 받으면 사진 고르기 화면으로 넘어간다.
-- `web/pick-main.html`: 사진 고르기 1. 전체 사진에서 대표 1장과 추가 이미지를 고르고 순서를 정한다.
-- `web/pick-color.html`: 사진 고르기 2. 색상별로 상세설명 사진을 고르고 순서를 정한다. 마치면 상품등록 화면을 채운다.
-- `web/register.html`: 상품등록 화면의 입력 폼과 등록 확인 창
-- `web/fixed.html`: 고정 정보 수정 화면의 입력 폼
+- `web/index.html`: 제목 줄, 메인화면, 네이버 연결 창의 구성. 시작할 때 `pages` 폴더의 화면 5개(`idf`, `pick-main`, `pick-color`, `register`, `fixed`)의 내용을 `data-page` 자리에 넣고 `index.js`를 실행한다. 화면에서 직접 나가는 외부 요청은 막혀 있고, 통신은 `app.py`를 거친다.
+- `web/pages/idf.html`: IDF MALL 검색 화면. 찾은 상품의 사진을 받으면 사진 고르기 화면으로 넘어간다.
+- `web/pages/pick-main.html`: 사진 고르기 1. 전체 사진에서 대표 1장과 추가 이미지를 고르고 순서를 정한다.
+- `web/pages/pick-color.html`: 사진 고르기 2. 색상별로 상세설명 사진을 고르고 순서를 정한다. 마치면 상품등록 화면을 채운다.
+- `web/pages/register.html`: 상품등록 화면의 입력 폼과 등록 확인 창
+- `web/pages/fixed.html`: 고정 정보 수정 화면의 입력 폼
 - `web/index.css`: 위 화면들의 모양
 - `web/index.js`: 위 화면들의 동작. 화면 전환(`#idf`, `#pick-main`, `#pick-color`, `#register`, `#fixed`. `data-on`에 적힌 화면에서만 보인다), 입력 읽기, 저장, 옵션과 사진, 오류 표시, 등록, 네이버 연결, IDF MALL에서 받은 사진 고르기와 찾은 상품으로 채우기
 - `web/preview.html`: 상품 페이지 미리보기. `index.html` 안에 iframe으로 표시되고, 입력값을 메시지(`postMessage`)로 받아 그린다.
